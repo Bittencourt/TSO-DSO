@@ -35,6 +35,8 @@ for src in (
     # substrate B (real IEEE-123, ~16 min) is loaded from results/socp_applicability/ because
     # it exceeds this job's whole CI timeout. See the page's own note.
     "socp_applicability.jl",
+    "socp_highpv_exactness.jl",   # DEV-09 high-PV exactness re-measurement + Volt-VAR comparator
+    "aggregator_actor.jl",        # Phase 44 aggregator-as-actor: retail wedge, shared buses, behavioural scenarios
     # IEEE-8500 scalability benchmark: a cheap live slice (ieee8500-mv,
     # lowest density, Clarabel only) + the committed cross-fixture density-sweep curve, following
     # socp_applicability.jl's own precomputed-results precedent — the full grid
@@ -46,6 +48,25 @@ for src in (
     "meshed_reactive_price.jl", # Rung 10 Meshed Networks + Live Reactive Price
     "integer_investment.jl",   # Rung 11 Discrete/Integer Investment Expansion
     "experiments.jl",           # the experiment harness (Scenario / run_scenario / run_and_store / run_sweep)
+    # The thesis-scale Case A population (784 houses → 10 bus-level aggregators):
+    # composition measured LIVE (build-only — no solves), calibration provenance, and
+    # the agreement/scaling sections read from results/case_a_population/ (the
+    # committed-CSV pattern this page set's precomputed pages follow).
+    "case_a_population.jl",
+    # Settlement, tariffs & equity (Phase 41): a seconds-scale live slice (2-bus ledger,
+    # revenue-neutral flat/TOU, price-taker, feasibility status, equity metrics) plus the
+    # tariff-comparison sections read from results/settlement_comparison/ — the same
+    # committed-CSV pattern as the Case-A population page above.
+    "settlement_equity.jl",
+    "flex_market.jl",           # flexibility market vs price coordination, read from results/settlement_comparison/
+    # Case A welfare-gain magnitude (Phase 42): the honest pre-registered measurement's
+    # writeup. The live/precomputed split here is TOTAL — the page SOLVES NOTHING at all:
+    # its whole live slice is reading results/thesis_case_a_magnitude/*.csv (a
+    # seconds-scale committed-CSV read; the docs 30-min CI budget is safe), and every
+    # derived percentage is recomputed LIVE from the committed rows (the Phase-28 CR-01
+    # no-stale-derived-figures discipline) — following the settlement_equity.jl
+    # committed-CSV page pattern.
+    "case_a_magnitude.jl",
 )
     Literate.markdown(
         joinpath(LITERATE_DIR, src),
@@ -65,9 +86,12 @@ makedocs(;
         # (commit dc0de79) to 600/400 KiB; since then the page has organically
         # grown to 676.24 KiB (more exported symbols and docstrings) and
         # tripped that limit too. Raised again with headroom for further growth rather
-        # than re-bumping repeatedly; all other pages are well under this.
-        size_threshold = 1024 * 1024,
-        size_threshold_warn = 800 * 1024,
+        # than re-bumping repeatedly; all other pages are well under this. Raised a third
+        # time to 1.5 MiB / 1 MiB-warn when the page reached 1.0 MiB (1023.56 KiB before the
+        # exactness-copy docstring corrections pushed it over). The durable fix is to split
+        # `api.md` into per-area pages instead of bumping again.
+        size_threshold = 1536 * 1024,
+        size_threshold_warn = 1024 * 1024,
     ),
     # No repo source links: the build must succeed in a bare/worktree checkout
     # where Documenter cannot infer a remote. Re-enable when deploying from CI.
@@ -87,12 +111,20 @@ makedocs(;
             "Thesis Reproduction — IEEE-123" => "generated/thesis_reproduction_ieee123.md",
             "Thesis Reproduction — Assumptions" => "generated/thesis_reproduction_assumptions.md",
             "SOC Relaxation Applicability" => "generated/socp_applicability.md",
+            "SOCP Exactness in High-PV (optimal Q)" => "generated/socp_highpv_exactness.md",
+            "Aggregator as Actor (wedge, behaviour)" => "generated/aggregator_actor.md",
             "Scaling to IEEE-8500" => "generated/ieee8500_scaling.md",
             "Rung 8: MPC / Rolling-Horizon RTP" => "generated/mpc_rolling_horizon.md", # from mpc_rolling_horizon.jl
             "Rung 9: Stochastic PV/Demand Uncertainty" => "generated/stochastic_pv_demand.md",
             "Rung 10: Meshed Networks + Live Reactive Price" => "generated/meshed_reactive_price.md",
         ],
-        "Experiments" => ["The Experiment Harness" => "generated/experiments.md"],
+        "Experiments" => [
+            "The Experiment Harness" => "generated/experiments.md",
+            "Case A Population (784 houses)" => "generated/case_a_population.md",
+            "Settlement, Tariffs & Equity" => "generated/settlement_equity.md",
+            "Flexibility Market vs Price Coordination" => "generated/flex_market.md",
+            "Case A Magnitude" => "generated/case_a_magnitude.md",
+        ],
         "Status & Exception Policy" => "status_policy.md",
         "Planning" => [
             "The Operational-Planning Seam" => "generated/operational_planning_seam.md",

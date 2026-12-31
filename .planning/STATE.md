@@ -2,38 +2,33 @@
 gsd_state_version: 1.0
 milestone: v5.0
 milestone_name: Aggregator Layer at Scale
-status: ready_to_plan
-last_updated: "2026-10-09T12:27:34.490Z"
-last_activity: 2026-10-09
+status: Awaiting next milestone
+stopped_at: Milestone v5.0 completed and archived
+last_updated: "2026-11-07T12:06:44.837Z"
+last_activity: 2026-11-07 — Quick task 261107-qzn (exactness-copy re-documentation, debug Option A)
 progress:
-  total_phases: 8
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
+  total_phases: 9
+  completed_phases: 9
+  total_plans: 48
+  completed_plans: 48
+  percent: 100
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-10-08)
+See: .planning/PROJECT.md (updated 2026-11-07)
 
 **Core value:** A researcher expresses a scenario and model variant declaratively, runs it end-to-end with an open-source solver, and gets trustworthy, reproducible results and prices — every assumption documented, every layer swappable.
-**Current focus:** v5.0 Aggregator Layer at Scale — Phase 39 (Parallel-Ready ADMM & Gating Measurements)
+**Current focus:** Planning next milestone (v5.0 shipped 2026-11-07)
 
 ## Current Position
 
-Milestone: v5.0 Aggregator Layer at Scale (Phases 39–46, 34 requirements mapped)
-Phase: 39 of 46 (Parallel-Ready ADMM & Gating Measurements) — next, not started
+Phase: Milestone v5.0 complete
 Plan: —
-Status: Roadmap created; ready to plan Phase 39 (`/gsd-plan-phase 39`)
-Last activity: 2026-10-09 — v5.0 roadmap created
-Progress: [░░░░░░░░░░] 0/8 phases
-
-v5.0 policies: golden policy (default path byte-identical, canary never re-pinned) and honesty
-policy (report failed certificates, never loosen the gate; memory-infeasible/refused are valid
-outcomes). See ROADMAP.md v5.0 header.
+Status: Awaiting next milestone
+Last activity: 2026-11-07 — Milestone v5.0 completed and archived
 
 ### Carry-over backlog — ALL CLOSED 2026-08-26 (see Quick Tasks table)
 
@@ -124,7 +119,7 @@ Still genuinely open past v4.0: the large-lattice integer termination criterion 
 
 **Velocity:**
 
-- Total plans completed: 223 (v1.0: 43, v2.0: 13, v2.1: 14)
+- Total plans completed: 271 (v1.0: 43, v2.0: 13, v2.1: 14)
 - Average duration: —
 - Total execution time: 0 hours (v3.0)
 
@@ -174,6 +169,7 @@ Still genuinely open past v4.0: the large-lattice integer termination criterion 
 | 261008-clo | Fix FRAMEWORK_GUIDE and compare_default_stochastic writeup review findings (DLMP cone/drop names, 3.37 dual, copy-tightness wording, MPC knobs; stale numbers, planning IDs) | 2026-10-08 | bb257cb | [261008-clo-fix-guide-and-compare-writeup-review-fin](./quick/261008-clo-fix-guide-and-compare-writeup-review-fin/) |
 | 261008-duh | Update README to reflect the v4.0 project stage | 2026-10-08 | 806d527 | [261008-duh-update-readme-to-reflect-v4-0-project-st](./quick/261008-duh-update-readme-to-reflect-v4-0-project-st/) |
 | 261008-tu1 | 6-node hybrid SDP-SOCP T&D case study backing the draft convexification paper (baseline, AC-OPF check, TSO-DSO ADMM + rho/eps sweeps, congestion, inexact regimes) | 2026-10-09 | 6963b0f | [261008-tu1-td-hybrid-6node-paper-case-study](./quick/261008-tu1-td-hybrid-6node-paper-case-study/) |
+| 261107-qzn | Re-document the default ConvexBranchFlow exactness copy as a per-branch inner approximation (not Gan–Low OPF-m, not exact by theorem); fix stale relaxation/sign wording (debug lindistflow-vmax-reverse-flow, Option A) | 2026-11-07 | 880e34d | [261107-qzn-re-document-default-convexbranchflow-exa](./quick/261107-qzn-re-document-default-convexbranchflow-exa/) |
 | 26 | 20 | - | - |
 | 27 | 9 | - | - |
 | 28 | 6 | - | - |
@@ -186,6 +182,15 @@ Still genuinely open past v4.0: the large-lattice integer termination criterion 
 | 36 | 22 | - | - |
 | 37 | 13 | - | - |
 | 38 | 10 | - | - |
+| 39 | 5 | - | - |
+| 40 | 6 | - | - |
+| 41 | 4 | - | - |
+| 42 | 6 | - | - |
+| 43 | 5 | - | - |
+| 44 | 7 | - | - |
+| 45 | 7 | - | - |
+| 46 | 5 | - | - |
+| 47 | 3 | - | - |
 
 **Recent Trend:**
 
@@ -215,6 +220,34 @@ Still genuinely open past v4.0: the large-lattice integer termination criterion 
 | Phase 38 P06 | 15min | 2 tasks | 3 files |
 | Phase 38 P09 | 30min | 2 tasks | 1 files |
 | Phase 38 P10 | 80min | 3 tasks | 2 files |
+| Phase 39 P01 | 9min | 2 tasks | 4 files |
+| Phase 39 P03 | 37min | 2 tasks | 6 files |
+| Phase 39 P02 | 35min | 3 tasks | 3 files |
+| Phase 39 P04 | 40min | 3 tasks | 5 files |
+| Phase 39 P05 | 51min | 3 tasks | 21 files |
+| Phase 40 P01 | 29min | 3 tasks | 3 files |
+| Phase 40 P02 | 74min | 2 tasks | 7 files |
+| Phase 40 P03 | 32min | 2 tasks | 5 files |
+| Phase 40 P04 | 52min | 2 tasks | 4 files |
+| Phase 40 P05 | 31min | 2 tasks | 6 files |
+| Phase 40 P06 | ~1h55m (incl. operator pause) | 3 tasks | 6 files |
+| Phase 41 P01 | 27min | 3 tasks | 5 files |
+| Phase 41 P04 | ~2h05m | 3 tasks | 12 files |
+| Phase 43 P02 | 75min | 3 tasks | 10 files |
+| Phase 43 P04 | 45min | 3 tasks | 4 files |
+| Phase 44 P02 | 75min | 3 tasks | 7 files |
+| Phase 44 P04 | 110min | 2 tasks | 9 files |
+| Phase 44 P03 | 2h | 3 tasks | 6 files |
+| Phase 44 P05 | 2h | 2 tasks | 4 files |
+| Phase 44 P06 | 1h | 2 tasks | 3 files |
+| Phase 44 P07 | 180m | 3 tasks | 9 files |
+| Phase 45 P01 | 18min | 2 tasks | 7 files |
+| Phase 45 P02 | 24min | 2 tasks | 7 files |
+| Phase 45 P03 | 35min | 2 tasks | 4 files |
+| Phase 45 P04 | 27min | 2 tasks | 5 files |
+| Phase 45 P05 | 28min | 2 tasks | 4 files |
+| Phase 45 P06 | 36min | 2 tasks | 6 files |
+| Phase 45 P07 | 14min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -294,6 +327,52 @@ Recent decisions affecting current work:
 - [Phase 38]: 38-09: guide model-text fixes carry "(Changed in vX.Y: ...)" notes; 5.1 derivation kept (thesis-literal) with one corrective paragraph; gate constants written as math, not internal names
 - [Phase 38]: Phase 38 gate: 1.12.5 Pass 32304 / 1.12.7 Pass 32299 (0/0/Broken 5) = Phase 37 baseline + 80, every unit itemized in 38-FINAL-GATES.md; count-sets all=517 fast=480 slow=37 files=99
 - [Phase 38]: Phase 38: on 1.12.7 the MPC shortfall fixture (scenario B, t=4) escalates to the restricted tier under the hybrid floor (ratio 1.165); re-price only, no asserted value moves; documented explained move
+- [Phase 39-01]: Spike 005 verdict PASS — threaded @spawn Clarabel solves bitwise-equal to serial on the 10-aggregator IEEE-13 fixture under the production configuration (julia -t 4, BLAS.set_num_threads(1), MOI.NumberOfThreads()=1, Clarabel 0.11.1/JuMP 1.30.1); PAR-02 gate artifact complete
+- [Phase 39-01]: direct_model settled — constructs on JuMP 1.30.1 but fails at first @variable with MathOptInterface.AddVariableNotAllowed (refines factory.jl's 2026-07-18 note; Clarabel stays copy_to-only; ADMM build-once/set_objective_coefficient loop impossible on a direct model)
+- [Phase 39-01]: negative-control design fact — a 1-ulp (+eps()) coupling-price perturbation is solver-absorbed (bit-identical output); the comparator proof needed eps()*2^1, recorded as data in sweep.csv
+- [Phase 39-03]: PAR-04 provenance keys julia_threads/blas_threads land as process-level additives beside :julia_version in result_to_dict (live-measured at save time, every strategy, never missing); executor-blind identity pinned by test — _scenario_identity record dict carries no executor keys, :admm Scenario ==/hash/filename scenario-pure — D-10 live measurement; golden policy: no filename or identity churn
+- [Phase 39-03]: LinearAlgebra stdlib declared in root Project.toml (+compat 1, Manifest-v1.12 deps array) and as a direct test-env dep — Julia 1.12 loads stdlibs as regular packages and hard-errored on the undeclared use; Pkg.add stripped test/Project.toml's [compat] comment block, restored verbatim — matches the existing SparseArrays declaration convention
+- [Phase 39]: threaded executor landed as planned — split step in admm_phases.jl (_agr_solve_step! serves mid-loop AND certify AGR re-solves), no new module; BLAS pin ownership split: solve_admm.jl finally restores, helper sets BLAS=1+MOI pins once per call; -t 2 smoke bitwise-equal to serial (iters 56, welfare -4823.66604824162)
+- [Phase 39]: Rule-1 fix from the -t 2 smoke — spawn comprehension's has_4q index gated on final (mid-loop passes has_4q_by_bus = nothing); plan's single-line call-site greps replaced by semantic verification (pinned JuliaFormatter 92-col reflows both calls multi-line); anti-pattern greps (zero @sync/threadid()) pass literally
+- [Phase 39-04]: PAR-02 proven behaviorally — threaded == serial BITWISE at -t 4 on the 10-aggregator minimal scenario (both legs iters 56 / welfare -4823.66604824162; traces, welfare, dadp and all four additive keys literal ==; isequal only for the NaN-bearing exact_maxgap); guard item 1-thread-safe
+- [Phase 39-04]: PAR-03 proven — CertificateError (atol_exact=1e-30), ConvergenceError (maxiter=1) and poisoned-task (contradictory pag constraint → INFEASIBLE → SolveFailedError) legs all type+message parity across executors, never TaskFailedException/CompositeException; battery/4Q bus-naming poisons probed UNREACHABLE (PV-limited charge bound, thesis 3.7/A6, makes forced co-charge infeasible before any certificate fires)
+- [Phase 39-04]: PAR-05 additive keys land (agr_dispatch/agr_utility/agr_import/agr_prices, trailing on the converged path); agr_prices[j] == dadp row pinned by test; agr_import keyed to the SHARED root frontier profile (st.p_import is network-level — no per-bus decomposition exists); canary-after-parallel proven under the DANGEROUS ordering via a scratch same-process driver (committed combined command's walk order puts the canary FIRST — measured fact, recorded in 39-04-SUMMARY)
+- [Phase 39-05]: SCALE-06 T=10 attribution — anchor delta 4.339 GiB (CertificateError iters=8, ratio 568.95 reproduced exactly); components: AgrOpt builds +1.724, first iterate +1.370, per-iterate +0.318 (~0.045 GiB/iter — per-hour DSO solver-state hypothesis refuted as dominant), certify −0.100; Σ 3.720±0.237, residual 0.620±0.237 GiB. T=24 full run earlyoom-killed at the anchor (recorded evidence, no retry); build-only run: +0.922/+4.024 GiB (~2.3× T=10 for 2.4× T — the models scale with T); loop attribution honestly NOT ESTABLISHED
+- [Phase ?]: Per-house calibration (A1): :case_a_784 divides :default scales by houses-per-bus — bus aggregates stay at the validated solve regime
+- [Phase ?]: Rebuild reproducibility for device structs asserted structurally (Vector fields make default == reference-true); anti-Pitfall-2 threshold pinned with measured pv-path entropy rationale
+- [Phase 40]: rho sourced from ADMM().rho at every solve_admm call site (required kwarg; executor default shared identically — the locked no-re-tuning config)
+- [Phase 40]: Full-population ADMM certificate refusal (battery complementarity, ~1e-12 band at per-house-divided battery scale) recorded as data in results/case_a_population/*.csv — escalation signal for 40-03, never tuned away
+- [Phase 40]: POP-05 measured: ADMM iters 2,4,5,5,91,80 across 10..784 houses (blow-up lands between 390-584 houses); threads sweep 1.44x at -t 4 (593.4s serial / 410.8s parallel), modest positive speedup
+- [Phase 40]: Plan 40-03: agreement band NOT pinned — ADMM at executor defaults refused at the battery-complementarity certificate (no certified agreement point); gate-then-golden forbids invented constants, so the missing pin is a loud tracked skip citing agreement.csv
+- [Phase 40]: Plan 40-03: centralized 784-house leg — default optimizer refused kind=:socp_exact (research Pitfall 4); SOLVER tightened tol_gap 1e-10, gates untouched, path recorded in agreement.csv centralized_optimizer; welfare -378163.58894571784
+- [Phase 40]: Plan 40-03: dual-sign anchor re-derived for the full population — positive-price invariant falsifies on solver noise at the ZERO price floor of midday PV saturation (16/240 elements in [-1.9893e-6, -1e-7]); pinned as noise-band 1.99e-5 (10x measured deepest) + congestion-hour positivity
+- [Phase 40]: Phase 40 gap closure: POP-04 closed by measurement — bounded solver-precision ladder certified the 784-house ADMM point at rung gap_1e-10 (through solve_admm agr_optimizer); band pinned gate-then-golden from agreement.csv (welfare rtol 6.217147850629488e-7, price atol/rtol 1.7819846607479022 = 10x observed deltas floored at solver noise); tracked skip lifted, allowance deleted; src/ byte-identical
+- [Phase 41-04]: the FIT leg on the congestion-calibrated IEEE-13 fixtures is genuinely PRIMAL_INFEASIBLE — the batteryless (A4) FIT dispatch cannot clear the head-branch thermal rating; attributed by probe 2026-10-26 (lifting ONLY the head smax to SMAX_NO_LIMIT makes fit_baseline converge: welfare -4822.1488652716525, SITE-2 LOCALLY_SOLVED); recorded as honest status rows, never dropped
+- [Phase 41-04]: seed-42 default population's centralized run is refused at the battery-complementarity certificate (bus 5, t=16, product 5.78648310574336e-8 vs tau*Pmax^2 6.25e-9) — recorded as an (run) status row; the ieee13-ground smoke mode pins the ground-fixture regression seed 20260718 (thesis seed 42 stays locked on case-a-784)
+- [Phase 41-04]: the case-a-784 ADMM leg at executor defaults (rho=100, no tol changes) converged at iters=80 and was refused at the final battery-complementarity certificate — the Phase-40 measured precedent reproduced; the status row IS the committed artifact (tariff_comparison.csv), per-tariff 784 rows honestly absent (no certified run to settle)
+- [Phase 43]: 43-02: TAU_EV=2e-7 measured (floor 1.75e-8 of Pmax^2); check_ev default false, final-only under ADMM — measured provenance
+- [Phase 43]: SmartInverterPV crossval bands pinned at measured maxima; OFF/CERTIFIED fail loud so routing proof uses LIVE no-slack :balance_q
+- [Phase 44]: [44-02] Wedge added in solve_welfare from ctx.meta[:agg_net] (local objective only), not via Aggregator.contribute!; welfare return is SOCIAL on actor path
+- [Phase 44]: [44-04] Behavioural baseline is a per-device FIT flat-price solve (not fit_baseline); tie-break 1e-6 measured; storage wrapped only with include_storage
+- [Phase ?]: [44-03] DsoOpt gets no new field; slot_bus in ctx.meta[:slot_bus]; AdmmState.slot_bus trailing with 18-arg constructor; _force_slot_path test seam
+- [Phase 44]: 44-05: published per-bus DADP/mu_q row is the primary slot (slot id == bus); slot additive keys only on shared-bus runs; slot_lambda_agree reported, never thrown
+- [Phase 44]: 44-06: WelfareObjective portfolios emit no actor wedge rows; centralized actor_wedge_rows takes the aggregators vector; adapters sum per bus
+- [Phase 44-07]: Behavioural dW is relative to unwrapped W_ref and reported with sign; impossible_dW applies only to wedge block; 8 pre-phase JET reports recorded in justified groups
+- [Phase 45]: P01: default compare_tariffs/ledger fence captured at ea30313 with src clean; 5 goldens gated on Julia 1.12.5, never re-pinned
+- [Phase 45]: P01: FlexMarket keyword constructor type-checks (ArgumentError, Bool rejected) and stores beta -0.0 as 0.0; _flex_row_name injective over the 36-element grid
+- [Phase 45]: Absent flex bid blocks store width 0.0 and price 0.0 (never NaN); V0 = NaN only when the baseline solve fails — stage-2 pseudo-device multiplies prices by bounded variables; a NaN would poison the objective
+- [Phase 45]: A failed bid probe drops its block and the next secant spans from the last good point; probes never throw — keeps the offered quantity, honours the status-gate honesty policy
+- [Phase 45]: 45-03: FlexBidDevice creates JuMP variables only for offered blocks, so all-zero bids give Δ == 0 exactly — avoids degenerate [0,0] IPM bounds; the zero-width test asserts ==
+- [Phase 45]: 45-03: congested hour iff max_j(|congestion|+|drop|)/λ₀[t] > κ = 1e-2, robustness interval [kappa_lo, kappa_hi) reported — measured about [1e-9, 0.09) on the tight fixture; the β rows in 45-04 use it
+- [Phase 45]: 45-03: delivery weight w = 10·max(max|π|, max λ₀, max|price|) is fixed; a 10w re-delivery only reports shortfall_10w_total — an L1 exact penalty needs w above every tracking multiplier; w and 10w nets agree within 1.26e-10
+- [Phase 45]: clear_flex_market settles one physics record on the shared ledger; payment rule and β build rows only, so physics is == across them
+- [Phase 45]: β/money tests use a peaked market fixture (the flat baseline down-activates the tight fixture's congested hour, so the phantom would be 0); liveness keeps the tight fixture
+- [Phase 45]: 45-05: welfare_optimizer conditions the centralized DADP solve and every flex redispatch; with engine = :admm it throws ArgumentError before any solve (flex_market itself is allowed under :admm at the default SOCP optimizer)
+- [Phase 45]: 45-05: compare_tariffs flex rows are appended via vcat(...; cols = :union) with 34 FLEX_EXTRA_COLUMNS; physics and AC run once per (baseline_tariff, n_blocks), money per FlexMarket
+- [Phase 45]: 45-06: ieee13-ground --flex-market writes only flex_ rows after a bitwise CSV-round-trip check of the in-run dadp row; base rows never back-filled; run_wall_s only on the new paths
+- [Phase 45]: 45-06: IEEE-13 TOU-baseline flex redispatch is ALMOST_OPTIMAL at the default optimizer, recorded as error:SolveFailedError rows (never re-tuned); IEEE-123 beta overpayment is 0.0 (the one congested hour is reverse-flow export)
+- [Phase 45]: 45-07: flex_market page derives the flat level as tariff_on_activation/(up-down) and mean λ₀ from the script's own generators; the CSV has no run-date column, so provenance columns are printed instead
+- [Phase 45]: 45-07: api.md export gap closed (actors, EV, HeatPump, SmartInverterPV, Behavioural, complementarity_ev); reduced checkdocs passes, negative control on the pre-edit api.md fails with 15 missing docstrings
 
 ### Roadmap Evolution
 
@@ -521,6 +600,7 @@ Three open todos in `.planning/todos/pending/` (all need `/gsd-debug` or a model
   near 1 is not evidence — genuine structural gaps were 1e3-1e4.
 
 - [RESOLVED by 31-07, Option A build-time clamp] [Phase 31 plan 01] WR-03 convergence-certificate widening (30-REVIEW.md Option B, _accepted_lb_slack) breaks pre-existing pinned Benders goldens at the project's standard tol=1e-6 -- build_master's WR-05 lb_slack is nonzero (~2e-6) for ANY explicit-bound solve_stackelberg! call since Phase 30's unconditional bounds_ctx wiring, not just near-the-edge bounds. Measured on test_planning_benders.jl's flagship N=1 golden + test_planning_alpha_bounds_stackelberg.jl; very likely affects test_planning_goldens.jl/test_planning_nash.jl/test_planning_certification.jl/test_planning_noninteger.jl too (same fixture pattern, not individually re-run). Reverted, not committed. WR-01 (same plan) IS fixed and committed. Recommended: Option A (build-time clamp in master.jl, out of this plan's file scope) in a follow-up plan (candidate 31-02).
+- POP-04 agreement-within-tolerance BLOCKED (plan 40-03): full-population ADMM point refused at the battery-complementarity certificate (error:CertificateError, 80 iters) at executor defaults; centralized side certified at tol_gap_1e-10 (welfare -378163.58894571784). Recorded in results/case_a_population/agreement.csv; band pin shipped as a tracked skip. Candidate fixes for a follow-up: consolidation battery-gate precision investigation or the Phase-26 eta<1 KKT round-trip backlog item — never a tolerance loosening
 
 ## Deferred Items
 
@@ -539,15 +619,23 @@ Items acknowledged and carried forward:
 | todo | Todo: LinDistFlow-copy vmax bound breaks the relaxation under reverse flow | Open research decision, carried forward | v4.0 close (2026-10-08) |
 | verification_gap | Phases 37/38 `human_needed` | Guide prose + compare writeup checked and fixed (quick 261008-clo); GitHub CI checked by the v4.0 tag run | v4.0 close (2026-10-08) |
 | tech_debt | W3 literate pages (bilevel / VE / integer Nash); Phase 29 WR-01/IN-01; held-out tol_gap 1e-8 vs 5e-10 (documented); `/gsd-secure-phase` not run for 29–38 | Deferred (see milestones/v4.0-MILESTONE-AUDIT.md) | v4.0 close (2026-10-08) |
+| quick_task | 32 quick tasks reported `status: missing` by `audit-open` | Not open work — same frontmatter-convention gap as at the v3.0/v4.0 closes; all have committed SUMMARYs | v5.0 close (2026-11-07) |
+| todo | Todo: EV overnight (wrap-session) cyclic-SOC model (`2026-11-02-ev-overnight-cyclic-soc-model.md`) | Open todo, carried forward | v5.0 close (2026-11-07) |
+| todo | Todo: actor ΔW as a result field (`2026-11-03-actor-delta-w-in-result.md`) | Open todo, carried forward | v5.0 close (2026-11-07) |
+| todo | Todo: IEEE-8500 point-script rerun hardening, WR-01/WR-02 (`2026-11-06-ieee8500-point-script-rerun-hardening.md`) | Open todo, carried forward | v5.0 close (2026-11-07) |
+| todo | Todo: v5.0 integration backlog — W1, W4–W9, N1–N4, Phase 47 review IN-01..09, two docs `@ref` warnings (`2026-11-06-v5-integration-check-backlog.md`) | Open todo, carried forward | v5.0 close (2026-11-07) |
+| todo | The three v4.0-close todos above (seed-42 demo, 1.12.7 `fit_baseline`, LinDistFlow-copy vmax) | Still open, carried forward again | v5.0 close (2026-11-07) |
+| future_req | SETL-F2 actor-aware flex market / tariff comparison; IEEE-8500 T=24 GO (memory levers); reactive q in flex stage 2 | Deferred to a future milestone (see milestones/v5.0-REQUIREMENTS.md) | v5.0 close (2026-11-07) |
+| tech_debt | Nyquist: VALIDATION.md missing for phases 42–43, partial for 44 | Discovery only; `/gsd-validate-phase` not run | v5.0 close (2026-11-07) |
 
 *(Removed from this table 2026-09-28: `INT-STRETCH` integer Nash diagonalization is now in scope as BILEV-07, v4.0 Phase 31.)*
 
 ## Session Continuity
 
-Last session: 2026-10-08T01:34:59.058Z
-Stopped at: Milestone v4.0 archived
+Last session: 2026-11-07
+Stopped at: Milestone v5.0 completed and archived
 Resume file: None
 
 ## Operator Next Steps
 
-- Plan Phase 39 with /gsd-plan-phase 39 (research flags: Clarabel concurrency spike, `direct_model`, 8500 attribution)
+- Start the next milestone with /gsd-new-milestone

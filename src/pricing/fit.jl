@@ -67,6 +67,38 @@ const FIT_λ_SELF = 5.6     # self-consumed PV                (λ_s,  page 93)
 # duality gap itself sits fractionally above `tol_gap=1e-10`.
 const FIT_SITE3_ALMOST_GAP_TOL = 7.74884392740205e-5
 
+# Internal: the devices FIT-OPT and the MPC loop have no model for (the one device set shared
+# by `_reject_unsupported_flex_devices` and the up-front check of `compare_tariffs`).
+const _FitUnsupportedDevice =
+    Union{ElectricVehicle, HeatPump, SmartInverterPV, PartialCompliance, OptOut, Rebound}
+
+# Internal: the unique type names of the devices in `devices` that FIT-OPT cannot model.
+_fit_unsupported_device_names(devices) =
+    unique(nameof(typeof(d)) for d in devices if d isa _FitUnsupportedDevice)
+
+"""
+    _reject_unsupported_flex_devices(devices, caller) -> Nothing
+
+Phase-43 guard (WR-05): the FIT-OPT and the MPC loop have NO model for the opt-in
+`ElectricVehicle` / `HeatPump` / `SmartInverterPV` devices (`build_population(...; flex_devices = ...)`) and for the phase-44 behavioural wrappers `PartialCompliance` / `OptOut` /
+`Rebound` (`apply_behaviour`). Without this guard the FIT "flexible load" branch would silently
+treat a `SmartInverterPV` as negative consumption (its generation read as load reduction, its
+`q` ignored) and V2G EV discharge as negative load. Throws `ArgumentError` naming the
+offending device types.
+"""
+function _reject_unsupported_flex_devices(devices, caller::AbstractString)
+    bad = _fit_unsupported_device_names(devices)
+    isempty(bad) || throw(
+        ArgumentError(
+            "$caller does not support the phase-43 flexible devices / phase-44 behavioural wrappers " *
+            "$(join(string.(bad), ", ")) (build_population `flex_devices` opt-in): they " *
+            "have no FIT-OPT / MPC model here. Use the day-ahead centralized/ADMM " *
+            "strategies, or drop `flex_devices`.",
+        ),
+    )
+    return nothing
+end
+
 """
     _fit_pv_and_flex(agg, ctx; T) -> (; Ppv, consumption, utility, flex_vars)
 
@@ -89,6 +121,7 @@ it, so no storage variable/constraint enters the FIT-OPT (the thesis FIT prosume
 flexible loads but no battery).
 """
 function _fit_pv_and_flex(agg::Aggregator, ctx::ModelContext; T::Int)
+    _reject_unsupported_flex_devices(agg.devices, "fit_baseline (FIT-OPT)")
     Ppv = zeros(Float64, T)
     consumption = AffExpr[zero(AffExpr) for _ in 1:T]
     utility = zero(QuadExpr)
