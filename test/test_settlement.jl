@@ -43,10 +43,11 @@
     # THE phase headline identity: money conservation is EXACT — the double-entry fold
     # over the adjacent (+a, -a) mirror pairs is bitwise 0.0 (IEEE-754).
     @test ledger_residual(led) == 0.0
-    # The balance-sum echo is ALSO bitwise 0.0 on this fixture (measured 2026-10-25;
-    # the real-run item band-pins the same echo — across INDEPENDENT per-actor folds it
-    # is NOT bitwise in general).
-    @test sum(values(led.balances)) == 0.0
+    # The balance-sum echo is NOT bitwise across platforms: 0.0 on Julia 1.12 (macOS and
+    # Linux CI), -3.5527e-15 (16 eps) on macOS Julia 1.11 (measured 2026-12-31; the sum
+    # is over per-actor folds whose association differs) → 10× absolute band, as in
+    # the real-run item. The EXACT identity is the transfer fold asserted above.
+    @test abs(sum(values(led.balances))) <= 3.56e-14
 
     # MS is a DISTINCT NAMED line == the DSO balance, never silently absorbed.
     @test led.merchandising_surplus == led.balances[:dso]
@@ -62,16 +63,17 @@
     end
     @test led.wholesale_payment == wp_inline
 
-    # MS ↔ welfare_accounting.dso oracle (gate-then-golden): measured relative gap on
-    # this fixture = 0.0 (the two associations coincide bitwise for a single aggregator),
-    # so the pin is the 1e-15 floor, not an invented constant.
+    # MS ↔ welfare_accounting.dso oracle (gate-then-golden): two associations of the same
+    # floats. Measured relative gap: 0.0 on Julia 1.12, 1.7545e-14 on macOS Julia 1.11
+    # (2026-12-31; MS ≈ 0.2 is a difference of much larger terms, so the gap relative to
+    # MS is inflated by cancellation) → pin 10× the worst measured.
     acct = welfare_accounting(ctx; T = T, λ₀ = λ₀)
     rel_ms =
         abs(led.merchandising_surplus - acct.dso) /
         max(abs(led.merchandising_surplus), abs(acct.dso))
     @info "settlement: MS vs welfare_accounting.dso (2-bus)" ms = led.merchandising_surplus dso =
         acct.dso rel = rel_ms
-    @test led.merchandising_surplus ≈ acct.dso rtol = 1e-15
+    @test led.merchandising_surplus ≈ acct.dso rtol = 1.76e-13
 
     # Prosumer-side echo: Σ_j (U_j + balance_j) + MS ≈ acct.social. Measured relative
     # gap on this fixture = 1.4930711435858472e-16 (independent summation associations of
@@ -361,12 +363,14 @@ end
     # EXACT identity is the transfer fold asserted above).
     @test abs(sum(values(led.balances))) <= 3.3306690738754696e-15
 
-    # Prosumer-side echo: Σ_j (U_j + balance_j) + MS ≈ acct.social — measured relative
-    # gap 0.0 on this fixture (bitwise) → floor pin 1e-15.
+    # Prosumer-side echo: Σ_j (U_j + balance_j) + MS ≈ acct.social — two independently
+    # associated summations of the same floats. Measured relative gap: 0.0 on macOS
+    # (Julia 1.11/1.12), 1.1313e-15 (6 ulp) on Linux x86_64 Julia 1.12.7 CI (2026-12-31)
+    # → pin 10× the worst measured.
     echo =
         sum(input.bus_utilities[j] + led.balances[(:aggregator, j)] for j in input.buses) +
         led.merchandising_surplus
-    @test echo ≈ acct.social rtol = 1e-15
+    @test echo ≈ acct.social rtol = 1.13e-14
 
     # ---- Leg B: converged ADMM — DIRECT solve_admm (NEVER run_scenario: the
     # ScenarioResult seam normalizes away the ctx/additive keys the ledger needs).

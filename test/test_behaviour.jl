@@ -612,6 +612,14 @@ end
     # (an exact relaxation, not slack). Same tight centralized optimizer as the other
     # crossval items (test_actor_objective.jl, test_device_traits.jl).
     cent_opt = select_optimizer(TSODSO.SOCP(); tol_gap_abs = 1e-10, tol_gap_rel = 1e-10)
+    # The tight tolerance is not enough on every platform: Linux x86_64 Julia 1.12.7 CI
+    # (2026-12-31) landed one case on an iterate with residual 3.35e-7 against a cone of
+    # only 1.2e-3, ratio 1.04 at the default rtol_exact = 1e-4 (the 2e-7 τ_solver floor
+    # dominates on this tiny two-bus feeder). Tightening tol_feas to 1e-10 as well tips
+    # Clarabel into ALMOST_OPTIMAL, so instead this item, which tests behaviour wrappers
+    # rather than the exactness gate, uses rtol_exact = 1e-3 (that CI row → ratio 0.23).
+    # The gate itself is covered by test_exactness.jl at the default.
+    CENT_RTOL_EXACT = 1e-3
 
     pdc(seed) = Float64[
         TwoBusFixtures.LOAD_SCALE_2BUS * p for
@@ -651,6 +659,7 @@ end
             λ₀ = F.SWING,
             allow_export = true,
             optimizer = cent_opt,
+            rtol_exact = CENT_RTOL_EXACT,
         )
         dl = extract_dlmp(ctx; bus = 2, T = T)
         res = solve_admm(
