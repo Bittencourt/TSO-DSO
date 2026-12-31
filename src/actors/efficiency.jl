@@ -1,6 +1,6 @@
 # src/actors/efficiency.jl
 #
-# SEAM: efficiency-loss report for a non-welfare actor objective (Phase 44, ACTOR-02).
+# SEAM: efficiency-loss report for a non-welfare actor objective.
 # `W_opt` is the social-welfare optimum (all actors on `WelfareObjective`, or `ProfitObjective(0)`);
 # `W_soc` is the SOCIAL welfare (utilities minus lambda0' p_import) reached under the actor
 # objective. By optimality of the welfare problem `W_soc <= W_opt` up to solver noise, so
@@ -16,7 +16,8 @@ non-finite inputs or `W_opt == 0` (relative loss undefined).
 function actor_efficiency(W_opt::Real, W_soc::Real)
     (isfinite(W_opt) && isfinite(W_soc)) ||
         throw(ArgumentError("actor_efficiency: inputs must be finite, got $W_opt, $W_soc"))
-    W_opt == 0 && throw(ArgumentError("actor_efficiency: W_opt == 0, relative loss undefined"))
+    W_opt == 0 &&
+        throw(ArgumentError("actor_efficiency: W_opt == 0, relative loss undefined"))
     delta_abs = Float64(W_opt) - Float64(W_soc)
     return (; delta_abs, delta_rel = delta_abs / abs(Float64(W_opt)))
 end

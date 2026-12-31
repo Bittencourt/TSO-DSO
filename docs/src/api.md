@@ -95,8 +95,7 @@ Order = [:type, :constant, :function]
 ## Settlement, Tariffs & Equity
 
 The per-actor settlement ledger, the derived-tariff comparison and the equity metrics
-(SETL-01/02/03/05/06; the Phase 41 subsystem — its section here was missing, which the
-`checkdocs = :exports` build gate caught at the Phase 42 docs build).
+(its section here was once missing, which the `checkdocs = :exports` build gate caught).
 
 ```@autodocs
 Modules = [TSODSO]

@@ -22,8 +22,8 @@
 # `case_a_household_map` row shape — house, bus, aggregator, device_set, pv_group,
 # house_index — no new data, and never an income variable.
 #
-# NEGATIVE-VALUE CONVENTIONS (normative spec: phase 41 RESEARCH.md Pattern 5,
-# literature-grounded) — one convention PER METRIC, each in its own docstring:
+# NEGATIVE-VALUE CONVENTIONS (normative, literature-grounded) — one convention PER
+# METRIC, each in its own docstring:
 #   Gini     over ALL values (relative mean-difference; may exceed 1; the sign
 #            follows the mean — NEGATIVE on net-earning populations, reported as
 #            computed; negatives are NEVER zeroed or dropped — the documented bias
@@ -35,7 +35,7 @@
 export gini, theil, atkinson, palma, load_terciles, equity_breakdown, rebound
 
 # Atkinson's inequality-aversion parameter, fixed as an auditable module constant
-# (the Phase-41 A6 resolution): 0.5 is the common default in the applied literature;
+# (a deliberate design choice): 0.5 is the common default in the applied literature;
 # any documented choice is equally valid. The chosen value travels inside
 # `atkinson`'s returned NamedTuple so downstream artifacts always carry the epsilon
 # actually used. Named module constant (not a magic literal) per the fit.jl
@@ -76,8 +76,7 @@ Vernizzi 2019). Three intended consequences:
   - A NEGATIVE MEAN (`mu < 0`, a net-earning population) makes `G` NEGATIVE — the
     sign of `G` follows the sign of `mu` and is REPORTED AS COMPUTED, never clipped
     to non-negative (the docs page pins this convention: the Gini "may be negative
-    on net-earning populations"). Mirror-pair certificate: `gini([-3.0, -1.0]) ==
-    -0.25 == -gini([1.0, 3.0])` — identical dispersion, the sign carries the mean's.
+    on net-earning populations"). Mirror-pair certificate: `gini([-3.0, -1.0]) == -0.25 == -gini([1.0, 3.0])` — identical dispersion, the sign carries the mean's.
   - The measure is scale-invariant (units cancel) but not translation-invariant:
     bills and surplus are different distributions by construction — report which.
 
@@ -118,7 +117,7 @@ count is a RETURNED value: `n_excluded = count(<=(0), x)`. Exclusion is therefor
 never silent — callers must report it alongside the index. Every value non-positive
 => `theil` is `NaN` with `n_excluded == n`: honestly non-computable, reported —
 never a fake zero and never a throw. Compare the index with `isnan` / `isequal`,
-not `==` (NaN convention; the Phase-39 NaN-bearing-key precedent).
+not `==` (NaN convention; the NaN-bearing-key precedent).
 
 Guards: an empty vector or any non-finite entry throws `ArgumentError`.
 """
@@ -142,7 +141,7 @@ Atkinson inequality index computed on the POSITIVE-SUPPORT subset of `x`,
     A = 1 - ( (1 / n_pos) * sum over x_i > 0 of x_i^(1-eps) )^(1/(1-eps)) / mu_pos,
 
 with the inequality-aversion parameter fixed by the module constant
-`_ATKINSON_EPSILON = 0.5` (the Phase-41 A6 resolution) and reported back in the
+`_ATKINSON_EPSILON = 0.5` (a deliberate design choice) and reported back in the
 result so artifacts carry the epsilon actually used.
 
 NEGATIVE-VALUE CONVENTION (documented — the CONTEXT-locked treatment): the

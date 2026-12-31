@@ -1,17 +1,16 @@
 # test/test_actor_default_fence.jl
 #
-# Seam: default (no-actor) paths of `solve_admm` and centralized `solve_welfare`
-# (Phase 44 plan 01, ACTOR-01 foundation).
+# Seam: default (no-actor) paths of `solve_admm` and centralized `solve_welfare`.
 #
-# BYTE-IDENTITY FENCE. The golden FNV-1a digests below were captured BEFORE any src/ edit of
-# phase 44 (`git diff -- src` empty at capture time) and are never re-pinned. They fold EVERY
-# data field of the default `solve_admm` result and the default `solve_welfare` outputs, plus
-# the key set of `ctx.meta` (so a stray `ctx.meta[:actor]` on the default path is caught).
+# BIT-FOR-BIT FENCE. The golden FNV-1a digests below were captured BEFORE any src/ edit of
+# the actor layer (`git diff -- src` empty at capture time) and are never re-pinned. They
+# fold EVERY data field of the default `solve_admm` result and the default `solve_welfare`
+# outputs, plus the key set of `ctx.meta` (so a stray `ctx.meta[:actor]` on the default path is caught).
 #
 # Captured: 2026-11-02, Julia 1.12.5, git HEAD 1506ef5 (src tree clean).
 # The digests are valid only on Julia 1.12.5 (1.12.7 drifts numerically): digest assertions are
-# gated on `VERSION == v"1.12.5"` and `@test_skip` elsewhere. This is a DELIBERATE plan decision
-# (Phase 44 review WR-03): re-pinning per Julia version would defeat a never-re-pinned fence.
+# gated on `VERSION == v"1.12.5"` and `@test_skip` elsewhere. This is a DELIBERATE decision:
+# re-pinning per Julia version would defeat a never-re-pinned fence.
 # The fence is therefore NOT inert on other versions: the VERSION-INDEPENDENT assertions below run
 # on every Julia (structural `!haskey(ctx.meta, :actor)`, the knife-edge canary, and a same-process
 # BITWISE `==` comparison of the default `solve_admm` / `solve_welfare` against the same call
@@ -159,7 +158,7 @@ end
 
     @test !haskey(ctx.meta, :actor)
 
-    # Version-independent same-process fence (WR-03): the default result equals, bit for bit, the
+    # Version-independent same-process fence: the default result equals, bit for bit, the
     # all-welfare actor/slot routing computed on THIS Julia version.
     acts = [Portfolio(a; name = Symbol("site", i)) for (i, a) in enumerate(aggs)]
     res_slot = solve_admm(
@@ -201,8 +200,18 @@ end
 
     # One digest assertion for the whole fence (single version-gate skip record).
     if VERSION == ActorFenceDigest.GOLDEN_VERSION
-        @test (da2, dw2, da, dw) == (0xc1791cfe86ef6538, 0xd3ba3a3fbb317158, 0x27a82704e86fbdd9, 0x3b8e36e55565b99c)
+        @test (da2, dw2, da, dw) == (
+            0xc1791cfe86ef6538,
+            0xd3ba3a3fbb317158,
+            0x27a82704e86fbdd9,
+            0x3b8e36e55565b99c,
+        )
     else
-        @test_skip (da2, dw2, da, dw) == (0xc1791cfe86ef6538, 0xd3ba3a3fbb317158, 0x27a82704e86fbdd9, 0x3b8e36e55565b99c)
+        @test_skip (da2, dw2, da, dw) == (
+            0xc1791cfe86ef6538,
+            0xd3ba3a3fbb317158,
+            0x27a82704e86fbdd9,
+            0x3b8e36e55565b99c,
+        )
     end
 end

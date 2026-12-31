@@ -72,7 +72,7 @@ Fields:
     `balances[:dso]` by construction and NEVER silently absorbed into another row. On a
     centralized run it reproduces `welfare_accounting(ctx).dso` within a measured,
     gate-then-golden pinned tolerance — the two are independently-associated summations
-    of the same floats, so bitwise equality is NOT the contract (40-06 precedent).
+    of the same floats, so bitwise equality is NOT the contract.
   - `wholesale_payment` — `Σ_t λ₀[t]·p_import[t]`, folded sequentially with the SAME
     association as `welfare_accounting`'s `mem_cost`.
   - `households` — `nothing`, or a Vector of per-house NamedTuples
@@ -168,7 +168,7 @@ Primitive double-entry constructor: settle ONE solved run into a per-actor
     net INJECTION). Adds flow (d): per site and hour a mirror pair
     `(:actor, actor) <-> (:aggregator, bus)` of amount `m_t * load_t` (`load = -net`), so
     `balances[(:actor, id)] = Σ m·load` is the reported actor profit and the conservation
-    residual stays exactly `0.0` (Phase 44, ACTOR-02).
+    residual stays exactly `0.0`.
   - `flex_payments` — `nothing` (default: no row added, the default ledger is unchanged), or
     a Vector of `(; bus, t, price, quantity)` flexibility-payment rows (`bus` one of `buses`,
     `1 ≤ t ≤ T`, `price` and `quantity` finite reals; `quantity > 0` is up-flex, more
@@ -346,7 +346,7 @@ function build_settlement_ledger(
         )
     end
 
-    # ---- actor wedge rows (Phase 44, ACTOR-02): V5 validation, only when supplied ------
+    # ---- actor wedge rows: V5 validation, only when supplied ---------------------------
     if actor_wedges !== nothing
         for (k, w) in enumerate(actor_wedges)
             hasproperty(w, :actor) &&
@@ -472,7 +472,7 @@ function build_settlement_ledger(
         end
     end
 
-    # (d) actor profit line (Phase 44, ACTOR-02): the site's customers pay the actor
+    # (d) actor profit line: the site's customers pay the actor
     # `m_t * load_t` (quantity = -net, positive for net load). A mirror pair, so the actor
     # line is conserving by construction. Absent (`nothing`) => no row, bit-identical default.
     if actor_wedges !== nothing

@@ -1,6 +1,6 @@
 # scripts/socp_highpv_remeasure.jl
 #
-# DEV-09 -- SOCP exactness RE-MEASUREMENT in the high-PV regime, with and without optimal Q
+# SOCP exactness RE-MEASUREMENT in the high-PV regime, with and without optimal Q
 # (SmartInverterPV), plus a POST-HOC Volt-VAR droop comparator.
 #
 #   julia --project=. scripts/socp_highpv_remeasure.jl
@@ -28,7 +28,7 @@
 # that re-solve never decides the verdict and no tolerance or tau is ever raised for a verdict.
 # Likewise a refused_battery row is re-solved with the battery tau relaxed (cone gate kept at 1e-4)
 # purely to harvest its cone maxgap / ratio (`gap_source = diag_resolve_after_refused_battery`),
-# so the stress-regime maximum is not censored (review WR-04).
+# so the stress-regime maximum is not censored.
 #
 # DROOP COMPARATOR (POST HOC ONLY -- never a convex constraint): on the FIXED active dispatch of
 # the solved point, `ac_feasibility_status` (ACPowerFlow(; limits = false) physics) gives the
@@ -187,7 +187,7 @@ function measure(pv_scale::Real, seed::Integer, variant::String)
             # the standard tolerances are never raised for a verdict. Either the cone gate itself
             # refused (re-solve with rtol_exact = 1e12) or a LATER certificate did (battery
             # complementarity: re-solve with its τ = 1e12, keeping the cone gate at 1e-4 so the
-            # harvested cone maxgap is still gated) -- WR-04: without this the refused rows had
+            # harvested cone maxgap is still gated) -- without this the refused rows had
             # NO cone gap and the stress-regime maximum was censored.
             if e.kind in (:socp_exact, :battery)
                 try

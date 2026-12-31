@@ -1,6 +1,6 @@
 # Seam: devices/HeatPump.jl
 #
-# Phase 43 plan 03 (DEV-08, DEV-10b). The HeatPump is the 2R2C ("TiTe") building thermal model:
+# The HeatPump is the 2R2C ("TiTe") building thermal model:
 # indoor-air Tin + envelope-mass Tem coupled by a Forward-Euler linear recursion with the ambient
 # profile, an EXOGENOUS per-step COP vector (heat = COP[t]*p stays linear), a hard comfort band on
 # Tin through T+1, a concave-quadratic comfort utility, and a joint two-state `terminal` kwarg.
@@ -15,7 +15,7 @@
 #
 # (2R2C lineage: Kircher / Bacher-Madsen RC models -- cited at MEDIUM bibliographic confidence.)
 
-# MEASUREMENT-BEFORE-GOLDEN (DEV-10b): the centralized-vs-ADMM crossval bands below were MEASURED
+# MEASUREMENT-BEFORE-GOLDEN: the centralized-vs-ADMM crossval bands below were MEASURED
 # (2026-11-02) on the HeatPump-only two-bus fixture (`TwoBusFixtures.two_bus_feeder`, T = 24,
 # rho = RHO_2BUS, SWING price lambda0 = 1 (hours 18..24, 1..4) | 12 (hours 5..8) | 4 (else), pu power
 # Pmax = 0.02, 2R2C (a_ie, a_ia, a_me, a_ma) = (0.1, 0.05, 0.05, 0.02), beta = 30, comfort band

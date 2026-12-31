@@ -1,6 +1,6 @@
 # Seam: devices/Behavioural.jl (+ experiments/materialize.jl BehaviourSpec / apply_behaviour).
 #
-# Phase 44 plan 04 (ACTOR-04, model side): exogenous, seeded behavioural scenarios as WRAPPER
+# Model side: exogenous, seeded behavioural scenarios as WRAPPER
 # devices (PartialCompliance, OptOut, Rebound) and an opt-in population transform. Nothing inside
 # the solves changes (zero binaries, no new solver paths). Every item name contains "behaviour".
 #
@@ -28,23 +28,46 @@
     using TSODSO, JuMP
 
     const T = 24
-    const SWING = Float64[
-        (t in 5:8) ? 12.0 : ((t >= 18 || t <= 4) ? 1.0 : 4.0) for t in 1:T
-    ]
+    const SWING =
+        Float64[(t in 5:8) ? 12.0 : ((t >= 18 || t <= 4) ? 1.0 : 4.0) for t in 1:T]
     const FLAT = fill(6.6, T)
     const SPIKE = Float64[(t in 10:12) ? 60.0 : 6.6 for t in 1:T]
 
     # An EV that MUST charge (soc0 < target): flat-price optimum is non-unique in time.
     ev() = TSODSO.ElectricVehicle(
-        2, 0.95, 1.0, 0.02, 0.0, 0.08, 0.02, 0.06, 1e3, 3.8, 6.2, 8.9, 18, 8,
+        2,
+        0.95,
+        1.0,
+        0.02,
+        0.0,
+        0.08,
+        0.02,
+        0.06,
+        1e3,
+        3.8,
+        6.2,
+        8.9,
+        18,
+        8,
     )
     therm(; φ = nothing) = Thermostatic(
-        2, 0.2, 0.05, 15.0, 30.0, 22.0, 0.0, 1.0, 0.5,
-        Float64[19 + 5 * sin(2π * (t - 9) / 24) for t in 1:T], φ,
+        2,
+        0.2,
+        0.05,
+        15.0,
+        30.0,
+        22.0,
+        0.0,
+        1.0,
+        0.5,
+        Float64[19 + 5 * sin(2π * (t - 9) / 24) for t in 1:T],
+        φ,
     )
     hp() = TSODSO._flex_heatpump(1_234_567, 2, 1, T; scale = 0.02)
 
-    """Standalone maximisation of `utility + price' p_inject` for a freshly built device."""
+    """
+    Standalone maximisation of `utility + price' p_inject` for a freshly built device.
+    """
     function solve_standalone(mk, price)
         model = Model(TSODSO.select_optimizer(TSODSO.QP()))
         set_silent(model)
@@ -55,7 +78,9 @@
         return (; p = value.(res.p_inject), U = value(res.utility), res, model, ctx)
     end
 
-    """Per-device flat-price baseline (the same shape `apply_behaviour` uses)."""
+    """
+    Per-device flat-price baseline (the same shape `apply_behaviour` uses).
+    """
     function baseline(d)
         return TSODSO._device_baseline(d, T)
     end
@@ -118,10 +143,7 @@ end
         id = F.solve_standalone(() -> PartialCompliance(mk(), 1.0, bs.b, bs.Ub), F.SWING)
         ok = maximum(abs.(id.p .- inner.p)) <= ATOL_ID && abs(id.U - inner.U) <= ATOL_ID
         for xi in (0.25, 0.5, 0.75)
-            w = F.solve_standalone(
-                () -> PartialCompliance(mk(), xi, bs.b, bs.Ub),
-                F.SWING,
-            )
+            w = F.solve_standalone(() -> PartialCompliance(mk(), xi, bs.b, bs.Ub), F.SWING)
             dp = maximum(abs.(w.p .- (bs.b .+ xi .* (inner.p .- bs.b))))
             dU = abs(w.U - ((1 - xi) * bs.Ub + xi * inner.U))
             ok &= dp <= ATOL_P && dU <= ATOL_U
@@ -143,27 +165,22 @@ end
     bs = F.baseline(d)
     # (no standalone solve: an OptOut owns no variable and a variable-free model has nothing
     # to hand Clarabel; the constants are read off the returned expressions)
-    r = TSODSO.contribute!(
-        OptOut(d, bs.b, bs.Ub),
-        TSODSO.ModelContext(Model());
-        T = T,
-    )
+    r = TSODSO.contribute!(OptOut(d, bs.b, bs.Ub), TSODSO.ModelContext(Model()); T = T)
     @test [JuMP.constant(x) for x in r.p_inject] == bs.b
     @test all(x -> isempty(x.terms), r.p_inject)
     @test r.utility.aff.constant == bs.Ub
     @test isempty(r.utility.terms) && isempty(r.utility.aff.terms)
     @test r.vars == (;)
 
-    # Pitfall 9: an aggregator whose devices are ALL OptOut still builds and solves.
+    # Edge case: an aggregator whose devices are ALL OptOut still builds and solves.
     prof = generate_profiles(seed = TwoBusFixtures.SEED_2BUS + 2, T = T)
     Pdc = Float64[TwoBusFixtures.LOAD_SCALE_2BUS * p for p in prof.demand]
     e = F.ev()
     be = F.baseline(e)
     h = F.hp()
     bh = F.baseline(h)
-    aggs = [
-        TSODSO.Aggregator(2, 0.90, [OptOut(e, be.b, be.Ub), OptOut(h, bh.b, bh.Ub)], Pdc),
-    ]
+    aggs =
+        [TSODSO.Aggregator(2, 0.90, [OptOut(e, be.b, be.Ub), OptOut(h, bh.b, bh.Ub)], Pdc)]
     ctx, obj, _ = solve_welfare(
         TwoBusFixtures.two_bus_feeder(),
         ConvexBranchFlow(),
@@ -293,7 +310,9 @@ end
     model = Model()
     ctx = TSODSO.ModelContext(model)
     @test_throws ArgumentError TSODSO.contribute!(
-        PartialCompliance(d, 0.5, zeros(T - 1), 0.0), ctx; T = T,
+        PartialCompliance(d, 0.5, zeros(T - 1), 0.0),
+        ctx;
+        T = T,
     )
     @test_throws ArgumentError TSODSO.contribute!(OptOut(d, zeros(T + 1), 0.0), ctx; T = T)
     # Rebound: r < 1, W < 1
@@ -339,13 +358,16 @@ end
         @test_throws ArgumentError TSODSO._fit_pv_and_flex(agg, ctx; T = T)
     end
     @test_throws "PartialCompliance" TSODSO._reject_unsupported_flex_devices(
-        [wrapped[1]], "fit_baseline",
+        [wrapped[1]],
+        "fit_baseline",
     )
     @test_throws "OptOut" TSODSO._reject_unsupported_flex_devices(
-        [wrapped[2]], "fit_baseline",
+        [wrapped[2]],
+        "fit_baseline",
     )
     @test_throws "Rebound" TSODSO._reject_unsupported_flex_devices(
-        [wrapped[3]], "fit_baseline",
+        [wrapped[3]],
+        "fit_baseline",
     )
     # stochastic aggregator-taking entry
     agg = TSODSO.Aggregator(2, 0.9, [wrapped[1]], fill(0.01, T))
@@ -379,8 +401,11 @@ end
     @test apply_behaviour(aggs, BehaviourSpec(seed = 7, include_storage = true); T = 24) ===
           aggs
     # the golden digests of the default population are pinned by test_flex_population.jl,
-    # which this plan leaves byte-identical (`git diff -- test/test_flex_population.jl` empty).
-    @test all(a -> !any(d -> d isa Union{PartialCompliance, OptOut, Rebound}, a.devices), aggs)
+    # which stays bit-for-bit identical (`git diff -- test/test_flex_population.jl` empty).
+    @test all(
+        a -> !any(d -> d isa Union{PartialCompliance, OptOut, Rebound}, a.devices),
+        aggs,
+    )
 end
 
 @testitem "behaviour: opt-out draws are independent for sites sharing a bus, first site unchanged" tags =
@@ -392,15 +417,16 @@ end
     profiles = generate_profiles(; seed = sub_seed(42, :profiles), T = 24)
     aggs = build_population(:default, feeder, :ieee13, profiles, sub_seed(42, :population))
     # twin population: every aggregator duplicated as a SECOND identical site at the same bus
-    twins = [
-        Aggregator(a.bus, a.φ, copy(a.devices), copy(a.Pdc)) for a in aggs
-    ]
+    twins = [Aggregator(a.bus, a.φ, copy(a.devices), copy(a.Pdc)) for a in aggs]
     shared = vcat(aggs, twins)
     optouts(a) = [i for (i, d) in enumerate(a.devices) if d isa OptOut]
     function patterns(seed)
         out = apply_behaviour(shared, BehaviourSpec(opt_out = 0.5, seed = seed); T = 24)
         n = length(aggs)
-        return (first = [optouts(out[k]) for k in 1:n], twin = [optouts(out[n + k]) for k in 1:n])
+        return (
+            first = [optouts(out[k]) for k in 1:n],
+            twin = [optouts(out[n + k]) for k in 1:n],
+        )
     end
     differ(seed) = (p = patterns(seed); p.first != p.twin)
     # the first site at each bus keeps its single-site draws bit-for-bit
@@ -431,15 +457,12 @@ end
     wrapset(d) = TSODSO.is_flexible_load(d)
     expected = [
         (a.bus, i) for a in aggs for (i, d) in enumerate(a.devices) if wrapset(d) &&
-        rand(TSODSO.StableRNGs.LehmerRNG(TSODSO._flex_mix(1, 21, a.bus, i))) < 0.5
+            rand(TSODSO.StableRNGs.LehmerRNG(TSODSO._flex_mix(1, 21, a.bus, i))) < 0.5
     ]
     @test a1 == expected
     # opt_out = 1.0 => every wrapped-set device is an OptOut; opt_out = 0 => no wrapper at all
     full = apply_behaviour(aggs, BehaviourSpec(opt_out = 1.0, seed = 3); T = 24)
-    @test all(
-        d -> (d isa OptOut) == wrapset(d),
-        (d for a in full for d in a.devices),
-    )
+    @test all(d -> (d isa OptOut) == wrapset(d), (d for a in full for d in a.devices))
     @test apply_behaviour(aggs, BehaviourSpec(opt_out = 0.0, compliance = 1.0); T = 24) ===
           aggs
 end
@@ -477,7 +500,11 @@ end
     kinds(out) = [nameof(typeof(d)) for d in out[1].devices]
     off = apply_behaviour(aggs, BehaviourSpec(compliance = 0.5); T = T)
     @test :PVBattery in kinds(off)
-    on = apply_behaviour(aggs, BehaviourSpec(compliance = 0.5, include_storage = true); T = T)
+    on = apply_behaviour(
+        aggs,
+        BehaviourSpec(compliance = 0.5, include_storage = true);
+        T = T,
+    )
     @test !(:PVBattery in kinds(on))
     @test TSODSO.storage_kind.(typeof.(on[1].devices))[3] === :battery
 
@@ -502,7 +529,8 @@ end
     @test types(h)[1] <: PartialCompliance && h[1].devices[1].xi == 0.5
     r = apply_behaviour(
         aggs,
-        BehaviourSpec(compliance = 0.5, rebound = (W = 3, r = 1.2)); T = T,
+        BehaviourSpec(compliance = 0.5, rebound = (W = 3, r = 1.2));
+        T = T,
     )
     @test types(r)[1] <: Rebound && r[1].devices[1].inner isa PartialCompliance
     @test r[1].devices[1].W == 3 && r[1].devices[1].r == 1.2
@@ -537,7 +565,10 @@ end
     be, bh = F.baseline(e), F.baseline(h)
     wrapped = [
         TSODSO.Aggregator(
-            2, 0.9, [PartialCompliance(e, 0.5, be.b, be.Ub), OptOut(h, bh.b, bh.Ub)], Pdc,
+            2,
+            0.9,
+            [PartialCompliance(e, 0.5, be.b, be.Ub), OptOut(h, bh.b, bh.Ub)],
+            Pdc,
         ),
     ]
     nl = baseline_net_load(wrapped, T)
@@ -567,7 +598,8 @@ end
     BAND_L = 2.28e-5
 
     pdc(seed) = Float64[
-        TwoBusFixtures.LOAD_SCALE_2BUS * p for p in generate_profiles(seed = seed + 2, T = T).demand
+        TwoBusFixtures.LOAD_SCALE_2BUS * p for
+        p in generate_profiles(seed = seed + 2, T = T).demand
     ]
     function hand(seed)
         e, h, t = F.ev(), F.hp(), F.therm()
@@ -580,22 +612,38 @@ end
         return [TSODSO.Aggregator(2, 0.9, devs, pdc(seed))]
     end
     function spec(seed)
-        base = [TSODSO.Aggregator(2, 0.9, AbstractDevice[F.ev(), F.hp(), F.therm()], pdc(seed))]
+        base = [
+            TSODSO.Aggregator(2, 0.9, AbstractDevice[F.ev(), F.hp(), F.therm()], pdc(seed)),
+        ]
         return apply_behaviour(
             base,
-            BehaviourSpec(compliance = 0.5, opt_out = 0.4, rebound = (W = 6, r = 1.0), seed = seed);
+            BehaviourSpec(
+                compliance = 0.5,
+                opt_out = 0.4,
+                rebound = (W = 6, r = 1.0),
+                seed = seed,
+            );
             T = T,
         )
     end
     function crossval(aggs)
         ctx, obj, _ = solve_welfare(
-            TwoBusFixtures.two_bus_feeder(), ConvexBranchFlow(), aggs;
-            T = T, λ₀ = F.SWING, allow_export = true,
+            TwoBusFixtures.two_bus_feeder(),
+            ConvexBranchFlow(),
+            aggs;
+            T = T,
+            λ₀ = F.SWING,
+            allow_export = true,
         )
         dl = extract_dlmp(ctx; bus = 2, T = T)
         res = solve_admm(
-            TwoBusFixtures.two_bus_feeder(), ConvexBranchFlow(), aggs;
-            T = T, λ₀ = F.SWING, ρ = TwoBusFixtures.RHO_2BUS, allow_export = true,
+            TwoBusFixtures.two_bus_feeder(),
+            ConvexBranchFlow(),
+            aggs;
+            T = T,
+            λ₀ = F.SWING,
+            ρ = TwoBusFixtures.RHO_2BUS,
+            allow_export = true,
         )
         ok = abs(res.welfare - obj) <= BAND_W && norm(vec(res.λ) - vec(dl)) <= BAND_L
         # certificates still pass on the wrapped population (storage_kind routing)

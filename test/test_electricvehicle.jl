@@ -1,7 +1,7 @@
 # Seam: devices/ElectricVehicle.jl + models/complementarity_ev.jl.
 #
-# Phase 43 plan 02 (DEV-06, DEV-07, DEV-10b). The ElectricVehicle is the first FLEXIBLE device of
-# the phase: V1G smart charging inside a session window (hard zero-upper bounds, binary-free),
+# The ElectricVehicle is the first FLEXIBLE device of the flexible-device library: V1G smart
+# charging inside a session window (hard zero-upper bounds, binary-free),
 # a convex quadratic-epigraph soft departure-energy target, the whole-horizon T+1 SOC closure,
 # and an OPT-IN V2G discharge leg with a strictly positive degradation cost. Because NO
 # constraint forbids p_ch·p_dch > 0, V2G correctness rests on the parametrization and a DEDICATED
@@ -16,7 +16,7 @@
 #   ElectricVehicle(bus, η, Δt, Pmax, Emin, Emax, soc0, E_target, κ, λ_min, λ_med, λ_max,
 #                   t_arr, t_dep; v2g = false, c_deg = 0.0)
 
-# MEASUREMENT-BEFORE-GOLDEN (DEV-10b): the centralized-vs-ADMM crossval bands below were MEASURED
+# MEASUREMENT-BEFORE-GOLDEN: the centralized-vs-ADMM crossval bands below were MEASURED
 # (2026-11-02) on the EV-only two-bus fixture (`TwoBusFixtures.two_bus_feeder`, T = 24, ρ = RHO_2BUS,
 # SWING price profile λ₀ = 1 (hours 18..24, 1..4) | 12 (hours 5..8) | 4 (else) so the EV genuinely
 # dispatches, Pmax = 0.02 pu, Emax = 0.08, wrap session 18 -> 8, App. C triple = BATT_λ_*, κ = 1e3,
@@ -31,7 +31,7 @@
 #   20260723    1.539e-5        2.046e-6      1.056e-5        1.633e-6
 #   max         3.886e-5        4.129e-6      1.807e-5        9.654e-6
 #
-# The bands are PINNED AT 3 x THE OBSERVED MAXIMA above (review WR-03: a band equal to the max has
+# The bands are PINNED AT 3 x THE OBSERVED MAXIMA above (a band equal to the max has
 # zero margin against a Julia / Clarabel / BLAS build change), rounded up to 4 significant
 # digits: welfare atol V1G 1.166e-4 / V2G 5.422e-5; λ ‖·‖₂ atol V1G 1.239e-5 / V2G 2.897e-5.
 # The ADMM final consolidation also runs the EV certificate (check_ev, τ = TAU_EV_ADMM -- a
@@ -292,7 +292,7 @@ end
     end
 end
 
-@testitem "electricvehicle: wrap session -- evening charge does NOT reduce the departure shortfall (pinned limitation, WR-01)" tags =
+@testitem "electricvehicle: wrap session -- evening charge does NOT reduce the departure shortfall (pinned limitation)" tags =
     [:electricvehicle] begin
     using TSODSO, JuMP
 
@@ -307,7 +307,20 @@ end
         model = Model(TSODSO.select_optimizer(TSODSO.QP()))
         ctx = TSODSO.ModelContext(model)
         ev = TSODSO.ElectricVehicle(
-            2, η, 1.0, Pmax, 0.0, 40.0, soc0, E_target, 10.0, 1.0, 4.0, 9.0, t_arr, t_dep,
+            2,
+            η,
+            1.0,
+            Pmax,
+            0.0,
+            40.0,
+            soc0,
+            E_target,
+            10.0,
+            1.0,
+            4.0,
+            9.0,
+            t_arr,
+            t_dep,
         )
         res = TSODSO.contribute!(ev, ctx; T = T)
         for t in 1:T
@@ -319,7 +332,8 @@ end
         end
         @objective(model, Max, res.utility)
         TSODSO.assert_solved!(model; dual = true, allow_local = false)
-        return max(0.0, E_target - value(res.vars.soc[t_dep + 1])), value(res.vars.soc[T + 1])
+        return max(0.0, E_target - value(res.vars.soc[t_dep + 1])),
+        value(res.vars.soc[T + 1])
     end
     s0, term0 = shortfall_and_terminal(0.0)
     s1, term1 = shortfall_and_terminal(Pmax)
@@ -458,7 +472,7 @@ end
     @test TSODSO.assert_battery_complementarity!(ctx; τ = 1e-6, T = T) === nothing
 
     # ...whereas WITHOUT type provenance the legacy shape fallback WOULD misclassify the EV as
-    # a battery and throw -- the 43-01 regression this plan exists to keep from re-opening.
+    # a battery and throw -- the device-trait regression this test keeps from re-opening.
     ctx_legacy = TSODSO.ModelContext(model)
     ctx_legacy.T = T
     ctx_legacy.agg_device_vars[2] = Any[res.vars]
@@ -566,7 +580,7 @@ end
         bw, bl = bands[v2g]
         @test g.dW <= bw
         @test g.dλ <= bl
-        # End-to-end A1 check on the 43-01 trait: EV-only population resolves reactive OFF.
+        # End-to-end A1 check on the device trait: EV-only population resolves reactive OFF.
         @test g.res.reactive_consensus_mode === ReactiveMode.OFF
         @test g.res.mu_q === nothing
         # Type-paired stash: the production Aggregator records the EV's type in lockstep.
@@ -608,13 +622,40 @@ end
         return isfinite(res.welfare) && res.iters >= 1
     end
     v2g_ev(e) = TSODSO.ElectricVehicle(
-        e.bus, e.η, e.Δt, e.Pmax, e.Emin, e.Emax, e.soc0, e.E_target, e.κ,
-        e.λ_min, e.λ_med, e.λ_max, e.t_arr, e.t_dep; v2g = true, c_deg = 0.05,
+        e.bus,
+        e.η,
+        e.Δt,
+        e.Pmax,
+        e.Emin,
+        e.Emax,
+        e.soc0,
+        e.E_target,
+        e.κ,
+        e.λ_min,
+        e.λ_med,
+        e.λ_max,
+        e.t_arr,
+        e.t_dep;
+        v2g = true,
+        c_deg = 0.05,
     )
     fixture_ev = TSODSO.ElectricVehicle(
-        2, 0.95, 1.0, 0.02, 0.0, 0.08, 0.06, 0.06, 1e3,
-        TwoBusFixtures.BATT_λ_MIN, TwoBusFixtures.BATT_λ_MED, TwoBusFixtures.BATT_λ_MAX,
-        18, 8; v2g = true, c_deg = 0.05,
+        2,
+        0.95,
+        1.0,
+        0.02,
+        0.0,
+        0.08,
+        0.06,
+        0.06,
+        1e3,
+        TwoBusFixtures.BATT_λ_MIN,
+        TwoBusFixtures.BATT_λ_MED,
+        TwoBusFixtures.BATT_λ_MAX,
+        18,
+        8;
+        v2g = true,
+        c_deg = 0.05,
     )
     @test admm_runs(swing, fixture_ev)                      # measured 3.1e-8
     @test admm_runs(flat, fixture_ev)                       # measured 2.8e-5 .. 5.6e-5

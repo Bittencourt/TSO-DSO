@@ -124,13 +124,13 @@ include("devices/Deferrable.jl")
 include("devices/PVBattery.jl")
 include("devices/FourQuadBESS.jl")
 include("devices/FixedCapacitor.jl") # second q_inject consumer
-include("devices/ElectricVehicle.jl") # V1G/V2G flexible storage (phase 43)
-include("devices/HeatPump.jl") # 2R2C heat pump flexible load (phase 43)
-include("devices/SmartInverterPV.jl") # PV with optimal-Q apparent-power cone (phase 43)
-include("devices/Behavioural.jl") # exogenous behavioural wrappers (phase 44, ACTOR-04)
+include("devices/ElectricVehicle.jl") # V1G/V2G flexible storage
+include("devices/HeatPump.jl") # 2R2C heat pump flexible load
+include("devices/SmartInverterPV.jl") # PV with optimal-Q apparent-power cone
+include("devices/Behavioural.jl") # exogenous behavioural wrappers
 # --- Capability-trait overrides for the EXISTING device library ---
 # Included after every existing device file (it references `FourQuadBESS`/`PVBattery`)
-# and BEFORE Aggregator.jl: the golden device files are byte-identical and must show
+# and BEFORE Aggregator.jl: the golden device files are bit-for-bit identical and must show
 # zero diff, so the refactor traits' typed overrides (has_reactive_decision /
 # storage_kind for existing classes, plus the type-paired stash selection helper)
 # live in this one file. See its header for the golden-policy rationale.
@@ -139,7 +139,7 @@ include("devices/CapabilityTraits.jl")
 # --- Aggregator roll-up: the network-facing residual writer ---
 include("devices/Aggregator.jl")
 
-# --- Actor objectives + portfolios (phase 44) ---
+# --- Actor objectives + portfolios ---
 include("actors/actor_objective.jl")
 include("actors/Portfolio.jl")
 include("actors/efficiency.jl")
@@ -299,7 +299,7 @@ include("experiments/run_stochastic.jl")
 # --- Settlement: per-actor money-conserving ledger over a solved run ---
 # Loaded AFTER experiments/run_stochastic.jl — the settlement layer consumes SOLVED-run
 # outputs (the centralized welfare ctx stash + the converged ADMM result additive keys),
-# read-only: `src/pricing/` and `src/admm/` stay byte-identical (golden). Dependency
+# read-only: `src/pricing/` and `src/admm/` stay bit-for-bit identical (golden). Dependency
 # order: SettlementLedger (types + double-entry construction) → run_inputs (run-output →
 # SettlementInput adapters) → tariffs (pure price construction) → price_taker →
 # feasibility → equity (pure post-solve analytics). Each file declares its own exports.

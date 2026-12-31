@@ -1,8 +1,8 @@
 # scripts/profile_ieee8500_memory_attribution.jl
 #
-# SCALE-06 (Phase 39): staged RSS memory ATTRIBUTION of one IEEE-8500 point — splits the
-# previously unattributed `solve_admm` memory growth (STATE.md deferred item, Phase-35 update:
-# ~3.4 GiB at d = 0.1, T = 10) into named components and reconciles them against a whole-call
+# Staged RSS memory ATTRIBUTION of one IEEE-8500 point — splits the previously
+# unattributed `solve_admm` memory growth (~3.4 GiB at d = 0.1, T = 10, as measured by the
+# IEEE-8500 benchmark) into named components and reconciles them against a whole-call
 # production-path anchor. One stage-set per process (HWM resets per process), e.g.:
 #
 #   julia --project=. scripts/profile_ieee8500_memory_attribution.jl --fixture ieee8500 --density 0.1 --t-horizon 10
@@ -17,24 +17,24 @@
 # --max-bounded-iters leave differently-named `iter_*` rows behind; re-run with the same cap to
 # replace them.
 #
-# MEASUREMENT DESIGN (Pitfall 8 — isolate each candidate mechanism INDEPENDENTLY, never stage
+# MEASUREMENT DESIGN (isolate each candidate mechanism INDEPENDENTLY, never stage
 # around the assumed linear-in-T story):
 #
-#   stage 1  data load + population (the Phase-35 baseline stages), then the RECONCILIATION
+#   stage 1  data load + population (the benchmark baseline stages), then the RECONCILIATION
 #            ANCHOR: one full production `solve_admm(...)` call (arguments exactly as
-#            benchmark_ieee8500.jl's `run_admm_point`, the Phase-35 head-row measurement)
+#            benchmark_ieee8500.jl's `run_admm_point`, the benchmark head-row measurement)
 #            wrapped in a `Sys.maxrss()` before/after delta. The anchor ALWAYS runs before any
 #            staged build — see the docstring's monotonic-HWM caveat for why. A
-#            `CertificateError` refusal is an EXPECTED, VALID measured outcome at both Phase-35
-#            boundary points: it is recorded in evidence rows (status, iterations, message),
-#            never dropped.
+#            `CertificateError` refusal is an EXPECTED, VALID measured outcome at both
+#            benchmark boundary points: it is recorded in evidence rows (status,
+#            iterations, message), never dropped.
 #   stage 2  builds, split: `build_dso_opt` ALONE, then the AgrOpt build loop ALONE (one
 #            `build_agr_opt` per aggregator) — separates the DSO build from the per-aggregator
 #            builds (state assembly mirrors `_admm_build` verbatim with report calls inserted).
 #   stage 3  per-iteration RETAINED state: the internal iterate phase (`_admm_iterate!`) for a
 #            bounded number of REAL iterations, `GC.gc()` before/after (+ `malloc_trim`) with
 #            instantaneous VmRSS snapshots — retained growth, not churn.
-#   stage 4  per-hour DSO solver state — the Phase-35 HYPOTHESIS, tested ISOLATED: the retained
+#   stage 4  per-hour DSO solver state — the benchmark HYPOTHESIS, tested ISOLATED: the retained
 #            snapshot after iterate 1 (which contains the DSO model's first `optimize!` and the
 #            first AGR solves) vs after the remaining bounded iterations. If this delta is NOT
 #            the dominant growth, the data — not the hypothesis — names the mechanism.
@@ -63,6 +63,7 @@
 using DrWatson
 @quickactivate "TSODSO"
 using TSODSO, JuMP, CSV, DataFrames, StableRNGs
+using TSODSO: build_feeder, build_price
 
 # Safe to include: the harness only runs `main` when it is the program entry point.
 include(joinpath(@__DIR__, "benchmark_ieee8500.jl"))
@@ -110,7 +111,7 @@ function attribution_main(args)
 
     println("stage\tname\tVmRSS_kB\tVmHWM_kB\tgc_live_MB\trss_delta_gib")
 
-    # ---- stage 1: data load + profile generation (the Phase-35 baseline stages) ---------------
+    # ---- stage 1: data load + profile generation (the benchmark baseline stages) -------------
     report(1, "after_using")
     feeder = build_feeder(fixture_sym)
     profiles = generate_profiles(; seed = _SWEEP_SEED, T = T_H)
@@ -127,7 +128,7 @@ function attribution_main(args)
     report(1, "feeder_population")
 
     # ---- stage 1 (cont.): the production-path reconciliation anchor ---------------------------
-    # Arguments EXACTLY as benchmark_ieee8500.jl's `run_admm_point` (the Phase-35 head rows):
+    # Arguments EXACTLY as benchmark_ieee8500.jl's `run_admm_point` (the benchmark head rows):
     # ρ0 = 100.0 (pv_boom_case_study.jl's validated initial penalty), allow_export = true,
     # `time_limit_s` wall-clock exit, `atol_exact = nothing` (the library hybrid per-branch
     # floor). Its maxrss delta is the observed total the staged components must reconcile to.
@@ -252,7 +253,7 @@ function attribution_main(args)
         report(
             4,
             "after_first_optimize_gc";
-            note = "RETAINED after iterate 1: DSO first optimize! + first AGR solves + consensus state (the stage-4 snapshot the Phase-35 first-optimize component maps to)",
+            note = "RETAINED after iterate 1: DSO first optimize! + first AGR solves + consensus state (the stage-4 snapshot the original sweep's first-optimize component maps to)",
         )
 
         # Continuation: iterates 2..N. The ledger's sequential-k guard is reset first —
@@ -343,9 +344,9 @@ end
     run_anchor(feeder, aggs, λ0, T, time_limit) -> NamedTuple
 
 The production-path reconciliation anchor: one full `solve_admm(...)` call (arguments exactly
-as `run_admm_point` in benchmark_ieee8500.jl — the Phase-35 head-row measurement), wrapped in a
+as `run_admm_point` in benchmark_ieee8500.jl — the benchmark head-row measurement), wrapped in a
 `Sys.maxrss()` before/after delta. ANY outcome is evidence: a `CertificateError` refusal (the
-expected outcome at the Phase-35 boundary points), a `ConvergenceError`, a budget exit, or a
+expected outcome at the benchmark boundary points), a `ConvergenceError`, a budget exit, or a
 clean certified return — status, iterations (from the exception when it carries them, -1
 sentinel otherwise), wall time and the maxrss delta are all returned. Nothing from the result
 is retained, so the models are collectable afterwards.

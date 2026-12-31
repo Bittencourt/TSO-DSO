@@ -113,8 +113,14 @@ function main()
         @test TSODSO._mpc_assert_true_state_inband(0.0, 0.01, 0.01, "SOC", 2, 5) === nothing
         @test TSODSO._mpc_assert_true_state_inband(0.0, 0.01 + 5e-7, 0.01, "SOC", 2, 5) ===
               nothing
-        @test TSODSO._mpc_assert_true_state_inband(15.0, 22.0, 30.0, "temperature", 3, 7) ===
-              nothing
+        @test TSODSO._mpc_assert_true_state_inband(
+            15.0,
+            22.0,
+            30.0,
+            "temperature",
+            3,
+            7,
+        ) === nothing
         err = try
             TSODSO._mpc_assert_true_state_inband(0.0, 0.05, 0.01, "SOC", 2, 5)
             nothing

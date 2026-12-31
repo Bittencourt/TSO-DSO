@@ -11,7 +11,7 @@
 # time_limit_s honesty cap (a `:budget_exceeded` is an accepted recorded status — the
 # assertion is structural, never a performance claim).
 #
-# FULL-scale legs (SLOW lane only — tags = [:population, :slow]; WR-02): item 3 solves the
+# FULL-scale legs (SLOW lane only — tags = [:population, :slow]): item 3 solves the
 # 0.5 (390 houses) and 1.0 (784 houses) rungs at T = 10 under the 120 s honesty caps. The
 # committed scaling_ladder.csv rung6 precedent is 508 s at T = 24, so these legs must never
 # sit in the default CI lane (`TSODSO_TEST_SET=fast`): run them via
@@ -29,7 +29,7 @@
 # GUARD (a missing symbol must fail cleanly, never crash the runner): the first assertion
 # in each item is the `isdefined(TSODSO, :symbol)` check (test_admm.jl precedent).
 #
-# SOFT-SCOPE RULE (runtests.jl header — Pitfall 9): loop accumulators live in `let` blocks
+# SOFT-SCOPE RULE (runtests.jl header): loop accumulators live in `let` blocks
 # (hard scopes); `all(...)`/closures where no accumulation is needed.
 #
 # ρ provenance: solve_admm's `ρ` is a REQUIRED kwarg, so the micro-ladder passes the
@@ -134,13 +134,12 @@ end
         ] for bus in buses
     )
 
-    rollup(bus, hs) =
-        Aggregator(
-            bus,
-            0.90,
-            reduce(vcat, [h.devices for h in hs]),
-            reduce(+, [h.Pdc for h in hs]),
-        )
+    rollup(bus, hs) = Aggregator(
+        bus,
+        0.90,
+        reduce(vcat, [h.devices for h in hs]),
+        reduce(+, [h.Pdc for h in hs]),
+    )
 
     λ₀ = build_price(:mem, T, nothing)
     ρ = ADMM().ρ                      # executor default — the script's own ρ provenance
@@ -149,7 +148,7 @@ end
     # Two TINY nested rungs (1/78 = 10 houses, 0.125 = 90 houses): the fast lane's
     # construction+solve smoke, each solved serially with executor defaults under a
     # 60 s honesty cap; a :budget_exceeded under the cap is an ACCEPTED recorded status.
-    # The full-scale legs (0.5, 1.0) live in the :slow item below (WR-02).
+    # The full-scale legs (0.5, 1.0) live in the :slow item below.
     statuses = Symbol[]
     iters_all = Int[]
     let
@@ -161,17 +160,8 @@ end
             # Roll-up shape: exactly 10 bus-level aggregators (solve_admm's 1:1 guard).
             @test length(aggs) == 10
             @test [a.bus for a in aggs] == buses
-            @test sum(length(a.devices) for a in aggs) ==
-                  3 * sum(values(rung_counts))
-            r = solve_admm(
-                feeder,
-                PF,
-                aggs;
-                T = T,
-                λ₀ = λ₀,
-                ρ = ρ,
-                time_limit_s = 60.0,
-            )
+            @test sum(length(a.devices) for a in aggs) == 3 * sum(values(rung_counts))
+            r = solve_admm(feeder, PF, aggs; T = T, λ₀ = λ₀, ρ = ρ, time_limit_s = 60.0)
             @test r.iters >= 1
             @test r.status in (:converged, :budget_exceeded)
             push!(statuses, r.status)
@@ -234,13 +224,12 @@ end
         ] for bus in buses
     )
 
-    rollup(bus, hs) =
-        Aggregator(
-            bus,
-            0.90,
-            reduce(vcat, [h.devices for h in hs]),
-            reduce(+, [h.Pdc for h in hs]),
-        )
+    rollup(bus, hs) = Aggregator(
+        bus,
+        0.90,
+        reduce(vcat, [h.devices for h in hs]),
+        reduce(+, [h.Pdc for h in hs]),
+    )
 
     λ₀ = build_price(:mem, T, nothing)
     ρ = ADMM().ρ                      # executor default — the script's own ρ provenance
@@ -249,7 +238,7 @@ end
     # The two FULL-scale nested rungs (0.5 = 390 houses, 1.0 = 784 houses), each solved
     # serially with executor defaults under the 120 s honesty cap; a :budget_exceeded
     # under the cap is an ACCEPTED recorded status (measured precedent: scaling_ladder.csv
-    # rung6 = 508 s at T = 24). SLOW lane only — the default CI lane stays fast (WR-02).
+    # rung6 = 508 s at T = 24). SLOW lane only — the default CI lane stays fast.
     statuses = Symbol[]
     iters_all = Int[]
     let
@@ -261,17 +250,8 @@ end
             # Roll-up shape: exactly 10 bus-level aggregators (solve_admm's 1:1 guard).
             @test length(aggs) == 10
             @test [a.bus for a in aggs] == buses
-            @test sum(length(a.devices) for a in aggs) ==
-                  3 * sum(values(rung_counts))
-            r = solve_admm(
-                feeder,
-                PF,
-                aggs;
-                T = T,
-                λ₀ = λ₀,
-                ρ = ρ,
-                time_limit_s = 120.0,
-            )
+            @test sum(length(a.devices) for a in aggs) == 3 * sum(values(rung_counts))
+            r = solve_admm(feeder, PF, aggs; T = T, λ₀ = λ₀, ρ = ρ, time_limit_s = 120.0)
             @test r.iters >= 1
             @test r.status in (:converged, :budget_exceeded)
             push!(statuses, r.status)

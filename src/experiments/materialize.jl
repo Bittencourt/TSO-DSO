@@ -315,7 +315,7 @@ end
 """
     _case_a_house_counts(buses::Vector{Int}, total::Int) -> Dict{Int,Int}
 
-Distribute `total` houses over `buses` per the locked Phase-40 rule: every bus gets the base
+Distribute `total` houses over `buses` per the locked rule: every bus gets the base
 share `total ÷ length(buses)`, and the residue `total % length(buses)` is assigned +1 per bus
 to the first `r` buses in ascending bus-id order. The locked decision's "largest buses first"
 language specializes to ascending bus id here because the `:default` population has exactly
@@ -352,7 +352,7 @@ The per-bus house counts of one nested-prefix population-ladder rung: for every 
 the rung keeps the prefix length `m_b = fraction >= 1 ? full_counts[b] : max(1, floor(Int, fraction * full_counts[b]))` — the first `m_b` houses of that bus, in the
 same house-index order the builder uses.
 
-# Ladder contract (locked Phase-40 decision)
+# Ladder contract (locked decision)
 
 Ladder rungs are NESTED PREFIXES of the SAME seeded population: a rung's houses are a
 subset (by house index) of every larger rung's, drawn from the identical per-house seeds —
@@ -385,7 +385,7 @@ end
 
 The per-house profile seed of the `:case_a_784` population: exactly
 `Int(hash((s_pop, :house, bus, house_index)) % typemax(UInt32))` — the [`sub_seed`](@ref)
-hash idiom extended with a richer tuple (locked Phase-40 decision). `s_pop` is
+hash idiom extended with a richer tuple (locked decision). `s_pop` is
 `build_population`'s `seed` argument, already the population sub-seed (call sites pass
 `sub_seed(scenario_seed, :population)`); the per-house tuple takes it directly, mirroring how
 `:default` derives its per-bus draws from the same sub-seed.
@@ -406,7 +406,7 @@ The house's PV-ownership group within its bus: `:pv` when
 `house_index <= ceil(pv_fraction * n_bus)`, else `:non_pv`. A GENERIC field (A2 resolution):
 at the named constant `_CASE_A_PV_FRACTION = 1.0` every house is `:pv` — the honest reading
 of the locked "keep the `:default` fractions" decision, since `:default` is 100%-PV (every
-house carries a `PVBattery`). Lowering the constant later (Phase-41 settlement groups) needs
+house carries a `PVBattery`). Lowering the constant later (settlement groups) needs
 no redesign: the field is generic and the fixed 3-device house construction is unchanged.
 """
 function _case_a_pv_group(house_index::Int, n_bus::Int, pv_fraction::Real)
@@ -485,10 +485,10 @@ function _case_a_house(
 end
 
 # ---------------------------------------------------------------------------------------------
-# `flex_devices` opt-in (Phase 43 plan 05, DEV-06): seeded EV / HeatPump / SmartInverterPV
+# `flex_devices` opt-in: seeded EV / HeatPump / SmartInverterPV
 # attached per house. A KWARG of `build_population` (default `nothing` = no-op), never a new
 # `Scenario` population selector, so `SCENARIO_VALID_POPULATIONS`, `:default` and `:case_a_784`
-# stay byte-identical.
+# stay bit-for-bit identical.
 #
 # CALIBRATION CAVEAT — LOW CONFIDENCE (research assumption A6). The EV session distribution
 # below is a plausible, documented stand-in, NOT an empirical fit. Shape is informed by public
@@ -504,7 +504,7 @@ const _FLEX_VALID = (:ev, :heatpump, :smartinverterpv)
 # EV session: arrival hour ~ truncated Normal(18.5, 2.0) on [15, 22]; departure hour
 # ~ truncated Normal(7.5, 1.5) on [5, 10] (morning, so evening sessions WRAP the horizon edge;
 # NOTE the EV model's wrap semantics: only hours 1..t_dep count toward the departure target and
-# `soc0` is the SOC at hour 1 — see the ElectricVehicle.jl header, review WR-01);
+# `soc0` is the SOC at hour 1 — see the ElectricVehicle.jl header);
 # energy need fraction of the pack ~ LogNormal(log(0.30), 0.40) capped at 0.60; arrival SOC
 # fraction ~ Uniform(0.15, 0.40). Hours are on a 24 h clock, mapped onto `1:T`.
 const _EV_ARR_MU, _EV_ARR_SD, _EV_ARR_LO, _EV_ARR_HI = 18.5, 2.0, 15.0, 22.0
@@ -549,7 +549,7 @@ function _flex_selectors(x)
     return unique(xs)
 end
 
-# Portable seed mix for the phase-43 `_flex_*` helpers (WR-02). `Base.hash` makes no
+# Portable seed mix for the `_flex_*` helpers. `Base.hash` makes no
 # cross-Julia-version guarantee (its algorithm changed in 1.12), so the new flex draws never
 # touch it: fold integer-coded tags through the SplitMix64 finalizer (fixed constants, pure
 # UInt64 arithmetic => identical on every Julia version / platform). `_case_a_house_seed` and
@@ -721,7 +721,7 @@ function _with_flex(a::Aggregator, s_pop::Integer, house_index::Int, sel, T::Int
 end
 
 # ---------------------------------------------------------------------------------------------
-# Behavioural scenarios (phase 44, ACTOR-04): an OPT-IN population transform, applied once.
+# Behavioural scenarios: an OPT-IN population transform, applied once.
 # ---------------------------------------------------------------------------------------------
 
 # Integer tag for the opt-out draw (never hash a Symbol; `_flex_*` tags are 1, 2, 11-15).
@@ -945,7 +945,8 @@ end
 Per aggregator (same order), the per-hour NO-RESPONSE net LOAD `Pdc[t] - sum_d b_d[t]` (positive =
 consumption). `b_d` is the stored baseline of a wrapped device and the FIT flat-price
 [`_device_baseline`](@ref) (same price, same tie-break) of an unwrapped one, storage included
-(its flat-price baseline is the degenerate one). Consumed by plans 44-06/44-07; internal.
+(its flat-price baseline is the degenerate one). Consumed by the actor-settlement `rebound`
+baseline; internal.
 """
 function baseline_net_load(aggregators, T::Int)
     return [_baseline_net_load(a, T) for a in aggregators]
@@ -986,10 +987,10 @@ disambiguates the IEEE-13 vs IEEE-123 residential scale directly, instead of re-
 from `length(feeder.buses) == length(ieee123_relabel_map())` — a structural coincidence that a
 future feeder fixture sharing IEEE-123's bus count would silently, wrongly match.
 
-# `flex_devices` opt-in (Phase 43)
+# `flex_devices` opt-in
 
 `flex_devices = nothing` (default) is a strict no-op: every existing call site and the
-`:default` / `:case_a_784` populations are byte-identical (the `Scenario` schema is untouched —
+`:default` / `:case_a_784` populations are bit-for-bit identical (the `Scenario` schema is untouched —
 opt-in is a kwarg, not a population selector). Otherwise a Symbol or collection among
 `(:ev, :heatpump, :smartinverterpv)` appends per-HOUSE seeded flexible devices (one per
 `:case_a_784` house, one per `:default` bus aggregator); unknown selectors throw `ArgumentError`.

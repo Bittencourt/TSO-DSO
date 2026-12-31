@@ -18,7 +18,7 @@
 #
 # HONESTY POLICY: every leg is recorded as a row, never dropped. A solver-outcome failure
 # of the `:fit` leg (`SolveFailedError` / `CertificateError` / `ConvergenceError`,
-# including `fit_baseline`'s nested SITE-3 cross-check, or its `on_inexact = :report`
+# including `fit_baseline`'s nested AC cross-check, or its `on_inexact = :report`
 # NaN-certified early return) becomes an honest status row with the non-certified values
 # `missing` — never a crash, never a re-tune. Misuse errors (shape/finiteness guards)
 # propagate. The AC feasibility of every leg's dispatch is a RECORDED
@@ -49,7 +49,7 @@
 #   - `fairness_total` is the locked fairness condition carried through the runner: the
 #     total settled at the leg's prices over the DADP run's OWN quantities. For
 #     `:dadp` it is the leg's own settlement (same prices, same quantities); for
-#     `:flat`/`:tou` it reproduces the DADP total identically (the 41-03 revenue-
+#     `:flat`/`:tou` it reproduces the DADP total identically (the revenue-
 #     neutrality algebra). `total_payments` is the leg's settlement at its OWN dispatch.
 #   - Rebound: flat and tou aggregate net-load (grid consumption = −Σ net injection)
 #     versus the DADP leg's (the baseline). The dadp row IS the baseline — its rebound
@@ -78,7 +78,7 @@
 #
 # GOLDEN POLICY: `fit_baseline` is consumed via its documented `optimizer` /
 # `on_inexact` kwargs ONLY (the `fit_optimizer` passthrough is the documented tightening
-# seam — Pitfall 2) — never modified. `src/pricing/`, `src/admm/`, `src/models/` are
+# seam) — never modified. `src/pricing/`, `src/admm/`, `src/models/` are
 # untouched. NO file IO anywhere in this file: the runner RETURNS DataFrames; the
 # measurement script (`scripts/tariff_comparison.jl`) owns persistence.
 
@@ -257,7 +257,7 @@ end
 
 The SETL-02/05 comparison runner: settle ONE solved DADP run into a per-actor ledger and
 rebuild dispatch per tariff (`:dadp` / `:flat` / `:tou` / `:fit`) on the SAME feeder and
-population, returning four DataFrames — the Phase-35/39/40 measurement-artifact shape
+population, returning four DataFrames — the usual measurement-artifact shape
 (the script `scripts/tariff_comparison.jl` persists them; this function does NO file IO).
 
   - `summary` — one row per tariff, in the fixed leg order `["dadp", "flat", "tou", "fit"]`, never dropped: welfare, `total_payments` (the leg's own settlement),
@@ -293,7 +293,7 @@ primitives; `map_rows` are the matching `case_a_household_map`-shaped rows (1:1 
 `houses` — the guard is loud). Passing either without the other, a length mismatch, a
 missing `:pv_group` field, a house bus outside the aggregator buses, more than one
 aggregator per bus, an unknown engine, or a `λ₀` length ≠ `T` throws `ArgumentError`
-BEFORE any solving (T-41-19).
+BEFORE any solving.
 
 Devices the fit leg cannot model (`ElectricVehicle`, `HeatPump`, `SmartInverterPV` and the
 behavioural wrappers `PartialCompliance` / `OptOut` / `Rebound`) are the ones `fit_baseline`
@@ -308,16 +308,16 @@ before any solve: settling profit-seeking aggregator actors (`Portfolio` /
 `ProfitObjective`) through the tariff comparison or the flexibility market is a recorded
 scope decision (future work: wedge lines and flexibility payments in one ledger).
 
-`fit_optimizer` is the documented `fit_baseline` tightening seam (Pitfall 2): a
+`fit_optimizer` is the documented `fit_baseline` tightening seam: a
 differently-CONDITIONED optimizer factory — never a gate change; `fit_baseline` runs
-with `on_inexact = :report`, so a non-certified SITE-2 AC outcome is an honest
+with `on_inexact = :report`, so a non-certified AC outcome is an honest
 `fit_inexact` status row, and a `SolveFailedError`/`CertificateError`/`ConvergenceError`
 from any fit-internal solve becomes a recorded `error:<Type>` row.
 
 `agr_optimizer` is the documented `solve_admm` AGR precision seam (the pre-registered
 ladder's mechanism): a caller-supplied AGR-OPT optimizer factory forwarded verbatim to
 the `engine = :admm` solve. The default `nothing` resolves to the plain
-`select_optimizer(QP())` factory, byte-identical. The exactness gate, battery τ, and ρ
+`select_optimizer(QP())` factory, unchanged. The exactness gate, battery τ, and ρ
 are not exposed here and remain untouched.
 
 `welfare_optimizer` is a conditioning seam for the centralized SOCP solves: a
@@ -372,7 +372,7 @@ function compare_tariffs(
     welfare_optimizer = nothing,
     actors = nothing,
 )
-    # ---- boundary guards (T-41-19) — BEFORE any solving ---------------------------------
+    # ---- boundary guards — BEFORE any solving ------------------------------------
     actors === nothing || throw(
         ArgumentError(
             "compare_tariffs: actors are not supported. Settling profit-seeking aggregator " *
@@ -426,7 +426,7 @@ function compare_tariffs(
     else
         map_rows === nothing && throw(
             ArgumentError(
-                "compare_tariffs: houses supplied without map_rows — household attribution needs the matching map (T-41-19).",
+                "compare_tariffs: houses supplied without map_rows — household attribution needs the matching map.",
             ),
         )
         length(map_rows) == length(houses) || throw(
@@ -504,7 +504,7 @@ function compare_tariffs(
     else
         # Both conditioning kwargs forward UNCONDITIONALLY: each defaults to `nothing` and
         # `solve_admm` treats `nothing` for each as its own default, so this single call is
-        # byte-identical to the pre-seam if/else shapes (golden policy; the knife-edge
+        # identical to the pre-seam if/else shapes (golden policy; the knife-edge
         # canary is never re-pinned).
         admm = solve_admm(
             feeder,
@@ -895,7 +895,7 @@ function compare_tariffs(
                 fit_status = "fit_inexact"
                 fit_notes =
                     "fit_baseline returned non-certified welfare (on_inexact=:report; " *
-                    "SITE-2 AC non-convergence, ac_status=$(fit.ac_status)) — bills below are " *
+                    "FIT AC-PF non-convergence, ac_status=$(fit.ac_status)) — bills below are " *
                     "the FIT-OPT dispatch's own, the welfare line is honestly missing."
             end
             bills = Float64[

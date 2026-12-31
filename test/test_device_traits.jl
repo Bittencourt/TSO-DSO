@@ -3,8 +3,8 @@
 # Seam: devices/AbstractDevice.jl capability traits (`has_reactive_decision`,
 # `storage_kind`) + the type-paired device stash (`ModelContext.agg_device_types`).
 #
-# The DEV-10 correctness gate for Phase 43: the hard-coded device-classification
-# probes — `dv isa FourQuadBESS || is_flexible_load(dv)` (DsoOpt.jl's
+# The correctness gate for the device-trait refactor: the hard-coded
+# device-classification probes — `dv isa FourQuadBESS || is_flexible_load(dv)` (DsoOpt.jl's
 # `_any_flexible_reactive` + its inline guard copy, and `admm_state.jl`'s
 # `_default_reactive_consensus` which delegates to it) and the var-shape battery
 # sniff `haskey(v,:p_ch) && haskey(v,:p_dch) && !haskey(v,:q)`
@@ -253,7 +253,7 @@ end
 
     # (b) Pairing present and the paired type's storage_kind ≠ :battery → the
     # battery certificate must SKIP the shape-matching entry (pairing overrides
-    # shape — this is what will keep EV vars out of the battery certificate in 43-02).
+    # shape — this is what keeps EV vars out of the battery certificate).
     ctx_b, vars_b = pinned_battery_ctx()
     append!(get!(ctx_b.agg_device_vars, 2, Vector{Any}()), [vars_b])
     # The stash stores CONCRETE DataTypes (what Aggregator pushes is `typeof(d)`),

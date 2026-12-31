@@ -6,16 +6,16 @@
 #   - `revenue_neutral_flat`, `revenue_neutral_tou` — the derivation kernels (pure,
 #     no solver of any kind anywhere in this file);
 #   - `flat_prices`, `tou_prices` — convenience wrappers over a packed
-#     `SettlementInput` (41-01's adapter);
+#     `SettlementInput` (the settlement adapter);
 #   - `default_tou_bins` — the pinned 24-h bin structure accessor.
 #
-# THE LOCKED FAIRNESS CONDITION (Phase-41 CONTEXT): flat and TOU prices are DERIVED
+# THE LOCKED FAIRNESS CONDITION: flat and TOU prices are DERIVED
 # from the same DADP run revenue-neutrally — total payments under the derived tariff
 # equal total payments under DADP on the SAME run. This is the comparison's fairness
 # condition (SETL-02): every tariff leg must collect the same total from the same
 # quantities, so a comparison isolates DISPATCH behavior, not tariff revenue.
 #
-# WEIGHT CHOICE (the Phase-41 A2 resolution, normative): the weights `w[j, t]` are
+# WEIGHT CHOICE (normative): the weights `w[j, t]` are
 # the DADP run's OWN signed net quantities (`SettlementInput.bus_nets[j][t]`, net
 # INJECTION per hour). Rationale: the fairness condition is on total PAYMENTS, and
 # payments settle on net injections (exporter earns / importer pays, the same sign
@@ -33,7 +33,7 @@
 
 export revenue_neutral_flat, revenue_neutral_tou, flat_prices, tou_prices, default_tou_bins
 
-# --- Pinned TOU bin structure (the Phase-41 A4 resolution) -----------------------------
+# --- Pinned TOU bin structure ------------------------------------------------------------
 #
 # Fixed hour blocks over the 24-h profile, pinned as auditable module constants in
 # the fit.jl named-constant discipline (a mis-specified bin boundary would silently
@@ -46,7 +46,7 @@ const _TOU_PEAK_HOURS = 17:22                     # hours 17–22 (16:00–21:59
 """
     default_tou_bins(T::Int) -> Vector{Vector{Int}}
 
-The pinned TOU bin structure (the Phase-41 A4 resolution) as a partition of `1:T`:
+The pinned TOU bin structure as a partition of `1:T`:
 `[collect(_TOU_OFFPEAK_HOURS), collect(_TOU_SHOULDER_HOURS), collect(_TOU_PEAK_HOURS)]`
 — off-peak 00:00–05:59, shoulder 06:00–15:59 ∪ 22:00–23:59, peak 16:00–21:59.
 
@@ -154,7 +154,7 @@ end
 
 # Internal: the no-op-guard GLOBAL rescale. In exact arithmetic s == 1.0
 # identically (see `revenue_neutral_flat`); the assert is numerical hygiene — a
-# mis-derived level cannot masquerade as revenue-neutral (threat T-41-10).
+# mis-derived level cannot masquerade as revenue-neutral.
 function _rescale_guard(tot_pq::Float64, scaled_total::Float64, who::AbstractString)
     s = tot_pq / scaled_total
     isapprox(s, 1.0; rtol = 1e-9) || error(

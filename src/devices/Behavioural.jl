@@ -1,6 +1,6 @@
 # src/devices/Behavioural.jl
 #
-# SEAM: exogenous, seeded behavioural scenarios expressed as WRAPPER devices (phase 44, ACTOR-04).
+# SEAM: exogenous, seeded behavioural scenarios expressed as WRAPPER devices.
 #
 # WHY THIS FILE EXISTS: a behavioural scenario ("only a share xi of prosumers respond to the price
 # signal", "a share opts out", "curtailed energy is recovered afterwards") is a property of how a
@@ -51,7 +51,8 @@ function _beh_check_inner(inner, who::AbstractString; allow_compliance::Bool = f
     if inner isa Aggregator
         throw(ArgumentError("$who cannot wrap an Aggregator; wrap its member devices."))
     end
-    if inner isa Union{OptOut, Rebound} || (inner isa PartialCompliance && !allow_compliance)
+    if inner isa Union{OptOut, Rebound} ||
+       (inner isa PartialCompliance && !allow_compliance)
         throw(
             ArgumentError(
                 "$who cannot wrap an already-wrapped device ($(nameof(typeof(inner)))); the only " *
@@ -131,7 +132,11 @@ struct OptOut{D <: AbstractDevice} <: AbstractDevice
     flexible::Bool
     reactive::Bool
 
-    function OptOut(inner::D, b::AbstractVector{<:Real}, Ub::Real) where {D <: AbstractDevice}
+    function OptOut(
+        inner::D,
+        b::AbstractVector{<:Real},
+        Ub::Real,
+    ) where {D <: AbstractDevice}
         _beh_check_inner(inner, "OptOut")
         _beh_check_baseline(b, Ub, "OptOut")
         return new{D}(
@@ -170,9 +175,11 @@ struct Rebound{D <: AbstractDevice} <: AbstractDevice
     ) where {D <: AbstractDevice}
         _beh_check_inner(inner, "Rebound"; allow_compliance = true)
         W >= 1 || throw(ArgumentError("Rebound: window W must be >= 1; got $W"))
-        (isfinite(r) && r >= 1) ||
-            throw(ArgumentError("Rebound: recovery ratio r must be finite and >= 1; got $r"))
-        all(isfinite, b) || throw(ArgumentError("Rebound: baseline b has a non-finite entry"))
+        (isfinite(r) && r >= 1) || throw(
+            ArgumentError("Rebound: recovery ratio r must be finite and >= 1; got $r"),
+        )
+        all(isfinite, b) ||
+            throw(ArgumentError("Rebound: baseline b has a non-finite entry"))
         return new{D}(inner, Float64[b...], Int(W), Float64(r), _beh_phi(inner))
     end
 end
@@ -213,8 +220,10 @@ function contribute!(d::Rebound, ctx::ModelContext; T::Int, kwargs...)
     @constraint(
         m,
         [t = 1:T],
-        sum(d.b[τ] - res.p_inject[τ] for τ in (t + 1):min(t + d.W, T); init = zero(AffExpr)) >=
-        d.r * u[t]
+        sum(
+            d.b[τ] - res.p_inject[τ] for τ in (t + 1):min(t + d.W, T);
+            init = zero(AffExpr),
+        ) >= d.r * u[t]
     )
     vars = res.vars isa NamedTuple ? merge(res.vars, (; rebound_u = u)) : res.vars
     return (; vars, res.p_inject, res.utility)

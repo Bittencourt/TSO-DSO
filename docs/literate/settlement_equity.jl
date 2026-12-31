@@ -226,7 +226,7 @@ end
 #   - **dadp** — the run itself: the welfare-optimal dispatch settled at its own nodal
 #     prices. Its `fairness_total` column (not printed above) IS its settlement: the
 #     revenue-neutrality baseline every derived tariff must reproduce.
-#   - **flat / tou** — revenue-neutral DERIVATIONS (41-03's tested constructors, same
+#   - **flat / tou** — revenue-neutral DERIVATIONS (the tested constructors, same
 #     input) re-dispatched through the penalty-free price-taker QP (all devices,
 #     batteries included). Their `fairness_total` equals the dadp settlement within
 #     measured rounding dust (pinned `rtol 2.8658034134118547e-15` / `1e-15` in

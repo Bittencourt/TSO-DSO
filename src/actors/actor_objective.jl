@@ -1,6 +1,6 @@
 # src/actors/actor_objective.jl
 #
-# SEAM: the per-actor objective hierarchy (Phase 44, ACTOR-01). An aggregator "actor" is NOT a
+# SEAM: the per-actor objective hierarchy. An aggregator "actor" is NOT a
 # new kind of solver: it is a *weighted objective inside the same price-taking equilibrium*.
 # The objective type decides (a) how the AGR-OPT objective is assembled (`agr_objective`),
 # (b) what per-iteration linear term must ride along the ADMM price update (`agr_linear_offset`)
@@ -13,7 +13,7 @@
 # tariff offset, assumption A6); it is not a strategic aggregator (no market power, no
 # Stackelberg game).
 #
-# WHY A SEPARATE `linear_offset` (RESEARCH Pitfall 1): `solve_agr!` rewrites the `pag`
+# WHY A SEPARATE `linear_offset`: `solve_agr!` rewrites the `pag`
 # coefficient with `set_objective_coefficient` every ADMM iteration, which would silently
 # overwrite any margin baked into the objective expression. The margin is therefore stored on
 # `AgrOpt.linear_offset` and re-added inside that update.
@@ -29,7 +29,8 @@ abstract type AbstractActorObjective end
     WelfareObjective()
 
 The default objective: the aggregator maximizes its own utility net of the price terms (thesis
-3.46), exactly the pre-phase-44 behaviour. The default path is byte-identical.
+3.46), exactly the behaviour before actor objectives existed. The default path is unchanged
+(bit-for-bit identical).
 """
 struct WelfareObjective <: AbstractActorObjective end
 

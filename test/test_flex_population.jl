@@ -1,7 +1,7 @@
 # test/test_flex_population.jl
 #
 # Seam: src/experiments/materialize.jl — the `flex_devices` opt-in kwarg of `build_population`
-# (Phase 43 plan 05, DEV-06) and its per-house seeded EV / HeatPump / SmartInverterPV helpers.
+# and its per-house seeded EV / HeatPump / SmartInverterPV helpers.
 #
 # Every item name contains "flex population" so a substring selector picks them up.
 #
@@ -24,8 +24,8 @@
     s_pop = sub_seed(42, :population)
 
     # Full structural fold over EVERY field (device parameters, profiles, Pdc): FNV-1a over the
-    # bit patterns. Pinned digests were computed at the PRE-phase-43 commit 0fe0777 (before any
-    # flex code existed) and are byte-identical today (WR-06): they fail on any change to the
+    # bit patterns. Pinned digests were computed at commit 0fe0777 (before any
+    # flex code existed) and are bit-for-bit identical today: they fail on any change to the
     # default path's device values, not just its shape.
     function fold(h::UInt64, x)
         if x isa AbstractFloat
@@ -139,7 +139,7 @@ end
     )
 end
 
-@testitem "flex population: _flex_mix is a portable integer mix (pinned values, WR-02)" tags =
+@testitem "flex population: _flex_mix is a portable integer mix (pinned values)" tags =
     [:population] begin
     using TSODSO: _flex_mix
     # SplitMix64-fold values are pure UInt64 arithmetic: identical on every Julia version.
@@ -156,7 +156,7 @@ end
     using TSODSO: _flex_devices_for_house, sub_seed
 
     T = 24
-    s_pop = 1_234_567_890   # literal: independent of Base.hash (WR-02)
+    s_pop = 1_234_567_890   # literal: independent of Base.hash
     mk(bus, h; sp = s_pop) =
         only(_flex_devices_for_house(sp, bus, h, [:ev], T; scale = 0.005, ppv = nothing))
     sess(e) = (e.t_arr, e.t_dep, e.E_target, e.soc0)
@@ -225,7 +225,7 @@ end
         return (isfinite(obj) && isfinite(res.welfare) && res.iters >= 1) ?
                abs(res.welfare - obj) / max(1.0, abs(obj)) : Inf
     end
-    # Band is a stated multiple of a MEASURED maximum (WR-06): the relative ADMM-vs-centralized
+    # Band is a stated multiple of a MEASURED maximum: the relative ADMM-vs-centralized
     # welfare gap max(1,|obj|)-normalised was measured over 6 seeds (SEED_2BUS + 0:5) as
     # max 3.910e-5 (all six within [2.6e-5, 3.9e-5]); band = 3 x measured max = 1.2e-4.
     gaps = [relgap(TwoBusFixtures.SEED_2BUS + k) for k in 0:5]
@@ -233,7 +233,7 @@ end
     @test maximum(gaps) <= 1.2e-4
 end
 
-@testitem "flex population: FIT and MPC paths reject the phase-43 devices explicitly (WR-05)" tags =
+@testitem "flex population: FIT and MPC paths reject the flexible devices explicitly" tags =
     [:population] begin
     using TSODSO
     using TSODSO:

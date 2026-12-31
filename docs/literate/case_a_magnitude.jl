@@ -1,23 +1,23 @@
 # # Case A Welfare-Gain Magnitude — the honest, pre-registered measurement
 #
-# This page is the writeup of the Phase 42 Case A welfare-gain magnitude measurement:
+# This page is the writeup of the Case A welfare-gain magnitude measurement:
 # the DADP-vs-FIT welfare gain of the real 784-house Case A population, measured under a
 # PRE-REGISTERED protocol (`42-CASE-A-PROTOCOL.md` in the phase's planning directory,
 # committed BEFORE any Case A run executed) and reported AT WHATEVER MAGNITUDE IT
 # MEASURED — the PROJECT.md v5.0 honesty policy. It is the evidence chain's last link:
 #
-#   - **REPRO-03** — the SIGN-SAFE welfare-gain definition, pre-registered and guarded;
-#   - **REPRO-04** — the headline measurement at the frozen registered configuration:
+#   - the SIGN-SAFE welfare-gain definition, pre-registered and guarded;
+#   - the headline measurement at the frozen registered configuration:
 #     five master seeds, the bounded AGR solver-precision ladder, the centralized
 #     cross-check, and the four-leg settlement lenses;
-#   - **REPRO-05** — the four-axis OFAT ablation (FIT parameters, price range,
+#   - the four-axis OFAT ablation (FIT parameters, price range,
 #     population, device mix) and the written gap-attribution statement.
 #
 # **Page contract.** This page READS `results/thesis_case_a_magnitude/*.csv` exactly as
 # committed by `scripts/case_a_magnitude.jl` and SOLVES NOTHING — its whole live slice is
 # reading those CSVs and recomputing the derived figures from the rows (seconds; the docs
 # build's 30-minute CI budget is safe). Every relative figure below is RECOMPUTED LIVE
-# from the committed rows (the Phase-28 CR-01 discipline: no stale derived number can
+# from the committed rows (the live-recompute discipline: no stale derived number can
 # survive a data revision), every division is SIGN-SAFE (denominator `abs(W_FIT)`), and
 # every magnitude number is printed through ONE qualifier helper (defined below).
 #
@@ -88,9 +88,9 @@ readcsv(name) = read_case_a_csv(joinpath(RESULTS_DIR, name))
 num(s) = (v = tryparse(Float64, s); v === nothing ? NaN : v)
 cell(s) = isempty(s) ? "-" : s
 
-const MAG = readcsv("magnitude.csv")     # the 5-seed headline ledger (REPRO-04)
+const MAG = readcsv("magnitude.csv")     # the 5-seed headline ledger
 const XCHK = readcsv("crosscheck.csv")   # the centralized cross-check + price lens
-const ABL = readcsv("ablation.csv")      # the four-axis OFAT ablation table (REPRO-05)
+const ABL = readcsv("ablation.csv")      # the four-axis OFAT ablation table
 const LENS = readcsv("lens_summary.csv") # the four-leg settlement lenses
 const PROXY = readcsv("proxy.csv")       # the proxy restatement fixtures (protocol §8)
 
@@ -129,15 +129,15 @@ haspair(r) = !isnan(num(r["welfare_dadp"])) && !isnan(num(r["welfare_fit"]))
 
 # ## The pre-registered protocol — what was frozen, and when
 #
-# The protocol (`.planning/phases/42-thesis-case-a-magnitude/42-CASE-A-PROTOCOL.md`) was
+# The protocol (`42-CASE-A-PROTOCOL.md`) was
 # committed before any 784-house solve executed; every CSV row this page reads stamps a
 # `protocol_sha` column (the 40-hex git SHA of the protocol's latest commit at measurement
 # time), so every number below is auditable to the exact protocol version that produced it.
 # The frozen pieces:
 #
-#   - **The gain definition** (REPRO-03): `ΔW = W_DADP − W_FIT`, `Δ% = 100·ΔW/|W_FIT|` —
+#   - **The gain definition**: `ΔW = W_DADP − W_FIT`, `Δ% = 100·ΔW/|W_FIT|` —
 #     the naive ratio banned (see the locked statements above).
-#   - **The registered configuration** (REPRO-04): `:ieee13` feeder, `ConvexBranchFlow()`,
+#   - **The registered configuration**: `:ieee13` feeder, `ConvexBranchFlow()`,
 #     T = 24, λ₀ = `build_price(:mem)`, `allow_export = true`, the `:case_a_784` population
 #     (784 houses → 10 bus-level aggregators), ρ = `ADMM().ρ` locked, provenance stamped
 #     on every row (`julia_version`, `threads`, `blas_threads`, `seed`, `t_horizon`).
@@ -146,7 +146,7 @@ haspair(r) = !isnan(num(r["welfare_dadp"])) && !isnan(num(r["welfare_fit"]))
 #   - **The AGR solver-precision ladder**: `default → gap_1e-10 → gap_1e-12 →
 #     gapfeas_1e-12`, stop-on-first-certified, hard stop after the last rung — the ONLY
 #     answer to a refusal; no gate was ever loosened.
-#   - **The four ablation axes** (REPRO-05): fit_params, price_range, population,
+#   - **The four ablation axes**: fit_params, price_range, population,
 #     device_mix — axis names AND variant values committed pre-run; no free-form search.
 #   - **The amendment policy**: the protocol file is append-only after the pre-run commit;
 #     the ONE amendment (2026-10-26) repaired the `gapfeas_1e-12` rung's Clarabel
@@ -197,7 +197,7 @@ end
 # The seed→rung attribution, RECOMPUTED LIVE from the committed rows (the prose
 # deliberately names no seed→rung map — this print IS the attribution, and a
 # re-measurement restates it):
-attribution = Dict{String,Vector{String}}()   # certified rung → seeds
+attribution = Dict{String, Vector{String}}()   # certified rung → seeds
 default_refusal_iters = String[]              # default-rung refusal iterations, seed order
 for s in seeds
     seed_rungs = filter(r -> r["kind"] == "rung" && r["seed"] == string(s), headline_rows)
@@ -241,13 +241,13 @@ npairs = count(haspair, head_gains)
 )
 
 # The seed-42 continuity anchor holds: the certified value printed above reproduces the
-# committed Phase-40 `results/case_a_population/agreement.csv` welfare (−378163.5654, the
+# committed `results/case_a_population/agreement.csv` welfare (−378163.5654, the
 # same code path, seed and gap_1e-10 rung) to ALL printed digits — cited to that
 # committed artifact, not re-read here.
 # ## The centralized cross-check and the price-signal lens
 #
 # `crosscheck.csv` records the centralized `solve_welfare` bound at the registered seed —
-# via the ONE sanctioned `tol_gap_1e-10` SOCP tightening, the same path the Phase-40
+# via the ONE sanctioned `tol_gap_1e-10` SOCP tightening, the same path the
 # agreement measurement used — and the DADP-vs-λ₀ price lens at the certified rung's
 # conditioning. Both figures re-derive below from the row's own values.
 
@@ -362,7 +362,7 @@ for v in ("scale_0.5", "scale_2.0")
     end
 end
 
-# The population axis carries the gain-vs-population-size curve (the Phase-40
+# The population axis carries the gain-vs-population-size curve (the
 # nested-prefix rungs, no per-rung re-tuning) plus the headline row itself (`full_784`,
 # reused provenance-transparently, never re-run). FIT certifies only at the small rungs —
 # and every certified gain there sits ORDERS OF MAGNITUDE below the thesis's +25% (the
@@ -560,7 +560,7 @@ println(
 # and proxy sections print inline, now over EVERY certified pair — newest committed row
 # per axis/variant, plus the proxy):
 
-last_pair = Dict{String,Dict{String,String}}()
+last_pair = Dict{String, Dict{String, String}}()
 for r in pairs
     last_pair[cell(r["axis"]) * "/" * cell(r["variant"])] = r
 end

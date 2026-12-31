@@ -13,7 +13,7 @@
 # each item is the `isdefined(TSODSO, :symbol)` check, mirroring the test_admm.jl precedent;
 # the behavioral asserts sit behind it.
 #
-# SOFT-SCOPE RULE (runtests.jl header — Pitfall 9): every loop accumulator lives in a `let`
+# SOFT-SCOPE RULE (runtests.jl header): every loop accumulator lives in a `let`
 # block (a hard scope) whose value is destructured back at item top level; `all(...)`/
 # closures are used where no accumulation is needed. Never a bare assignment inside a
 # top-level `for`.
@@ -244,7 +244,7 @@ end
     # "keep the :default fractions" decision (:default is 100%-PV).
     @test all(row -> row.pv_group === :pv, m1)
 
-    # Generic-field behavior (Phase-41 seam, asserted WITHOUT changing the default): at
+    # Generic-field behavior (settlement seam, asserted WITHOUT changing the default): at
     # pv_fraction = 0.5 the :pv houses are exactly those with
     # house_index <= ceil(0.5 * n_bus); the rest are :non_pv.
     m_half = case_a_household_map(feeder, :ieee13, 42; pv_fraction = 0.5)

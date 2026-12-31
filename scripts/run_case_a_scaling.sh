@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Subprocess driver for the POP-05 Case-A scaling measurement (Phase 40).
+# Subprocess driver for the POP-05 Case-A scaling measurement.
 #
 # usage:
 #   scripts/run_case_a_scaling.sh                  # all legs (ladder + threads-sweep)
@@ -18,7 +18,7 @@
 # captured persist in the CSVs (upsert on provenance identity); re-run the same leg to
 # replace its own rows. Nonzero exits PROPAGATE (`|| exit $?`) — there is NO silent
 # fallback; in particular a threads-sweep leg whose process has fewer than 2 threads fails
-# loud (the Phase-39 executor throws on parallel = true with Threads.nthreads() == 1).
+# loud (the executor throws on parallel = true with Threads.nthreads() == 1).
 #
 # Budget note: each solve carries the script's default --time-limit-s 1800 wall-clock
 # budget, so a stalled leg returns an honest :budget_exceeded row instead of stalling the

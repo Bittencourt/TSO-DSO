@@ -79,18 +79,19 @@ _fit_unsupported_device_names(devices) =
 """
     _reject_unsupported_flex_devices(devices, caller) -> Nothing
 
-Phase-43 guard (WR-05): the FIT-OPT and the MPC loop have NO model for the opt-in
-`ElectricVehicle` / `HeatPump` / `SmartInverterPV` devices (`build_population(...; flex_devices = ...)`) and for the phase-44 behavioural wrappers `PartialCompliance` / `OptOut` /
-`Rebound` (`apply_behaviour`). Without this guard the FIT "flexible load" branch would silently
-treat a `SmartInverterPV` as negative consumption (its generation read as load reduction, its
-`q` ignored) and V2G EV discharge as negative load. Throws `ArgumentError` naming the
-offending device types.
+Guard: the FIT-OPT and the MPC loop have NO model for the opt-in
+`ElectricVehicle` / `HeatPump` / `SmartInverterPV` devices
+(`build_population(...; flex_devices = ...)`) and for the behavioural wrappers
+`PartialCompliance` / `OptOut` / `Rebound` (`apply_behaviour`). Without this guard the FIT
+"flexible load" branch would silently treat a `SmartInverterPV` as negative consumption (its
+generation read as load reduction, its `q` ignored) and V2G EV discharge as negative load.
+Throws `ArgumentError` naming the offending device types.
 """
 function _reject_unsupported_flex_devices(devices, caller::AbstractString)
     bad = _fit_unsupported_device_names(devices)
     isempty(bad) || throw(
         ArgumentError(
-            "$caller does not support the phase-43 flexible devices / phase-44 behavioural wrappers " *
+            "$caller does not support the opt-in flexible devices / behavioural wrappers " *
             "$(join(string.(bad), ", ")) (build_population `flex_devices` opt-in): they " *
             "have no FIT-OPT / MPC model here. Use the day-ahead centralized/ADMM " *
             "strategies, or drop `flex_devices`.",

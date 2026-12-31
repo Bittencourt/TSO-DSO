@@ -8,10 +8,9 @@
 # recursion. The heat delivered is `COP[t]·p[t]` with `COP` an EXOGENOUS per-step vector, so
 # the model stays convex and binary-free (no endogenous Carnot expression, no Parameter seam
 # for COP). The 2R2C topology follows the Kircher / Bacher-Madsen RC lineage (MEDIUM
-# bibliographic confidence — see the phase-43 research notes); this file does not claim a
-# specific paper's parameter values.
+# bibliographic confidence); this file does not claim a specific paper's parameter values.
 #
-# DELIBERATE DEVIATION from `Thermostatic.jl` (which stays untouched — byte-identical golden
+# DELIBERATE DEVIATION from `Thermostatic.jl` (which stays untouched — bit-for-bit golden
 # policy): Thermostatic's 1-state recursion covers `t = 1:(T-1)`; the HeatPump follows the
 # whole-horizon (PVBattery) rule — both states exist on `1:(T+1)`, the recursion runs
 # `t = 1:T`, and the comfort band applies through `T+1`. Conforms to the AGGREGATABLE-DEVICE
@@ -241,7 +240,7 @@ struct HeatPump{T <: Real} <: AbstractDevice
 end
 
 # A HeatPump's own consumption draws power-factor reactive power via the Aggregator
-# roll-up (thesis eq. 3.23); has_reactive_decision follows from this by the 43-01 default.
+# roll-up (thesis eq. 3.23); has_reactive_decision follows from this by default.
 is_flexible_load(::HeatPump) = true
 
 """

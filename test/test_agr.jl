@@ -183,8 +183,8 @@ end
     end
 end
 
-# POP-04 additive solver seam: `build_agr_opt`'s `optimizer` kwarg (default
-# `select_optimizer(QP())`, byte-identical) must reach the model — a tighter Clarabel
+# Additive solver seam: `build_agr_opt`'s `optimizer` kwarg (default
+# `select_optimizer(QP())`, identical) must reach the model — a tighter Clarabel
 # factory passed at BUILD time governs every re-solve of that build-once model
 # (mid-loop AND the certify re-solves). The tolerance values here are the test's own,
 # not a src/ default.

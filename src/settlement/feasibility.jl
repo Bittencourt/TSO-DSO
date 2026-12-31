@@ -1,8 +1,8 @@
 # src/settlement/feasibility.jl
 #
 # SEAM: AC-physics feasibility STATUS for a fixed dispatch — a REPORT, never a
-# gate (SETL-03). THIRD deliberate copy of the Phase-27 physics-only idiom:
-#   1. `src/pricing/fit.jl` SITE-2 (`fit_baseline`'s FIT AC-PF settlement +
+# gate (SETL-03). THIRD deliberate copy of the physics-only idiom:
+#   1. `src/pricing/fit.jl` (`fit_baseline`'s FIT AC-PF settlement +
 #      `_fit_ac_settlement_violations`, the per-hour diagnostics template), and
 #   2. `src/experiments/mpc_loop.jl` `_mpc_truth_import_acpf` +
 #      `_mpc_settlement_violations` (the single-hour production variant).
@@ -23,11 +23,11 @@
 # The established remedy is a PHYSICALLY PLAUSIBLE warm start — `mpc_loop.jl`'s
 # production truth settlement seeds from the calling window's own solved point
 # (mpc_loop.jl:1515-1526: "a physically plausible warm start is the standard,
-# already-established remedy"); `fit.jl`'s SITE-2 seeds from a ConvexBranchFlow
+# already-established remedy"); `fit.jl`'s FIT settlement seeds from a ConvexBranchFlow
 # solve. THIS wrapper has no prior solve to seed from, and the ConvexBranchFlow
 # seed is NOT AVAILABLE here: its `v̂ ≥ v` exactness copy is a conservative
 # RESTRICTION that excludes the true AC point of any REVERSE-FLOW fixed dispatch
-# (the Phase-26 v4.0 finding, re-measured 2026-10-25: a fixed-injection seed on
+# (the v4.0 finding, re-measured 2026-10-25: a fixed-injection seed on
 # the benign export fixture terminates INFEASIBLE — with `P < 0` the AC point
 # `v₂ = v̂₂ + (r²+x²)·l` sits ABOVE the copy while the cone forces `l > 0`, a
 # contradiction; fit.jl's own header documents the same structural behavior as
@@ -242,10 +242,10 @@ end
                           nets::AbstractVector{<:Vector{<:Real}}; T::Int) -> FeasibilityStatus
 
 AC-physics feasibility of a FIXED dispatch, reported as a [`FeasibilityStatus`](@ref)
-— REPORT, NEVER THROW (SETL-03; the third application of the Phase-27 physics-only
+— REPORT, NEVER THROW (SETL-03; the third application of the physics-only
 idiom). `nets[k]` is the per-hour net active injection aligned with `aggs[k]`
 (mirrors `_fit_opt_solve`'s per-agg rows); each aggregator's reactive draw is the
-SITE-2 constant `−Pdc[t]·tan(arccos φ)` at `agg.bus`.
+FIT-settlement constant `−Pdc[t]·tan(arccos φ)` at `agg.bus`.
 
 Build (mirrors `_mpc_truth_import_acpf`'s production structure, general-T):
 

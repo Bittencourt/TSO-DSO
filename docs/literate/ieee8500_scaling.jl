@@ -295,9 +295,9 @@ hl = only(filter(r -> r.fixture == "ieee8500" && r.density == 1.0, sweep_rows))
 # The wall now sits **between density 0.1 and 0.25 at T = 24**. The original sweep's OOM kills at T = 24 were in a
 # combined centralized+ADMM process; its density 0.1 T = 10 point fit (live-monitored anon-rss "~5.9GB", unit
 # not recorded, see section 3). **What consumes the memory inside `solve_admm` was not established by the
-# measurements below when they were taken — the Phase-39 staged attribution ("Memory attribution of the
-# `solve_admm` loop (Phase 39, SCALE-06)" below) now splits it at T = 10 and records honestly what stayed
-# unmeasurable at T = 24; the rest of this section is kept as the Phase-35 state it was measured in.**
+# measurements below when they were taken — the later staged attribution ("Memory attribution of the
+# `solve_admm` loop" below) now splits it at T = 10 and records honestly what stayed
+# unmeasurable at T = 24; the rest of this section is kept as the original state it was measured in.**
 # Two kinds of figure were measured, with different metrics:
 #
 # - **Staged profile (VmRSS between stages).** The profile of the SAME fixture and point (`memory_profile.csv`
@@ -314,10 +314,10 @@ hl = only(filter(r -> r.fixture == "ieee8500" && r.density == 1.0, sweep_rows))
 #   iterations, and the final `check_exact = true` consolidation.
 #
 # One DSO build plus its first solve therefore accounts for about a quarter of the T = 10 loop's peak
-# growth. The remainder (about 3.4 GiB) was **unattributed** when this section was written; the Phase-39
+# growth. The remainder (about 3.4 GiB) was **unattributed** when this section was written; the later
 # staged attribution below now splits it (headline at T = 10: the 122 AgrOpt builds and the first iterate's
 # retained state dominate). The guess recorded below — that the remainder is mostly per-hour DSO solver state
-# retained across the ADMM loop — was a **hypothesis**, not a measurement, and the Phase-39 isolated
+# retained across the ADMM loop — was a **hypothesis**, not a measurement, and the later isolated
 # measurement did NOT confirm it as the dominant mechanism (see below). The only scaling statement the data support is that the
 # loop delta grows roughly linearly in T (one pair of points, T = 10 and T = 24, at density 0.1); scaling in
 # the number of nodes was not measured, because only density 0.1 completed at T = 24. (The same CSV also
@@ -403,14 +403,14 @@ hl = only(filter(r -> r.fixture == "ieee8500" && r.density == 1.0, sweep_rows))
 # fixtures specifically, per the mid-run-crash discovery noted above. The `journalctl -k` record of every OOM
 # is kept alongside the sweep results.
 
-# ## Memory attribution of the `solve_admm` loop (Phase 39, SCALE-06)
+# ## Memory attribution of the `solve_admm` loop
 #
 # *(Appended 2026-10-24. Extends the "Post-refactor measured results" section above: the ~3.4 GiB that
 # section left unattributed at T = 10 is now split by instrumented staged runs, and the per-hour DSO
 # solver-state wording is resolved by an isolated measurement. Every figure below names its source:
 # `results/ieee8500_benchmark/memory_attribution.csv` with the row key
 # (fixture, density, T, stage, name) — unless another file is named. The two measured points are
-# `fixture = ieee8500`, `density = 0.1`, `T = 10` and `T = 24`, the Phase-35 boundary points.)*
+# `fixture = ieee8500`, `density = 0.1`, `T = 10` and `T = 24`, the original sweep's boundary points.)*
 #
 # **Units.** All memory figures are binary: 1 GiB = 2^30 bytes = 2^20 KiB. Raw KiB come from
 # `/proc/self/status` (`VmRSS` instantaneous, `VmHWM` the whole-process high-water) and `/usr/bin/time`
@@ -419,7 +419,7 @@ hl = only(filter(r -> r.fixture == "ieee8500" && r.density == 1.0, sweep_rows))
 #
 # **Method.** `scripts/profile_ieee8500_memory_attribution.jl` (committed this phase) measures ONE point
 # per process. First the RECONCILIATION ANCHOR: one full production `solve_admm` call with exactly the
-# Phase-35 head-row arguments (`benchmark_ieee8500.jl`'s `run_admm_point`: ρ = 100, `allow_export = true`,
+# original head-row arguments (`benchmark_ieee8500.jl`'s `run_admm_point`: ρ = 100, `allow_export = true`,
 # the library hybrid exactness gate, a 1200 s wall budget) wrapped in a `Sys.maxrss()` before/after delta —
 # always FIRST in the process, because maxrss is a monotonic whole-process high-water mark and a staged
 # build before it would zero the delta. Then GC'd staged components, each an ISOLATED measurement (this
@@ -439,11 +439,11 @@ hl = only(filter(r -> r.fixture == "ieee8500" && r.density == 1.0, sweep_rows))
 #
 # **T = 10, density 0.1 (row keys fixture=ieee8500, density=0.1, T=10; run `p39-attr-d0.1-T10` in
 # `point_resources.csv`, 14 m 59 s process, MaxRSS 5,969,080 KiB = 5.69 GiB, `runs/p39-attr-d0.1-T10.time`).**
-# The anchor reproduced the Phase-35 refusal exactly: `anchor_after` row, status `ERROR:CertificateError`,
+# The anchor reproduced the original sweep's refusal exactly: `anchor_after` row, status `ERROR:CertificateError`,
 # iterations = 8, the same hybrid ratio 568.9541645248668 that `density_sweep.csv` /
 # `hybrid_diagnostic.csv` record for `p35-head-d0.1-T10` / `p35-diag-d0.1-T10` — a genuine gate refusal,
 # recorded as evidence, never loosened. Its observed maxrss delta is **4.339 GiB** (row `anchor_after`,
-# `gib` column; anchor time 425 s; process peak 5.623 GiB). Phase 35 measured this same point's loop delta
+# `gib` column; anchor time 425 s; process peak 5.623 GiB). The original sweep measured this same point's loop delta
 # as 4.56 GiB (4,672.8 MiB, `density_sweep.csv` `p35-head-d0.1-T10`) and peak 5.92 GiB
 # (6,205,808 KiB, `point_resources.csv`): the re-measurement sits ~5 % below both, within the combined
 # run-to-run/host uncertainty of the two measurements. The staged components (stage-9 rows):
@@ -463,13 +463,13 @@ hl = only(filter(r -> r.fixture == "ieee8500" && r.density == 1.0, sweep_rows))
 # retention, and the anchor-warmed process context. This is a documented honest residual — the outcome
 # class the project's honesty policy accepts — not a fit forced onto the components.
 #
-# **What the measurements NAME at T = 10 (replacing the Phase-35 hypothesis):** the previously
+# **What the measurements NAME at T = 10 (replacing the earlier hypothesis):** the previously
 # unattributed ~3.4 GiB is dominated by the 122 per-aggregator model builds (+1.724 GiB) and the first
 # iterate's retained state (+1.370 GiB — the DSO model's first `optimize!` plus the 122 first AGR solves
-# plus the consensus state; the Phase-35 "+0.89 GiB first optimize" figure was the DSO model alone,
+# plus the consensus state; the earlier "+0.89 GiB first optimize" figure was the DSO model alone,
 # measured before any AGR solve existed). The isolated stage-4 test measured the per-hour DSO solver
 # state candidate — retained growth across iterates 2..8 — at **+0.318 GiB total, ≈ 0.045 GiB per
-# iteration**: an order of magnitude below the build and first-iterate components. The Phase-35
+# iteration**: an order of magnitude below the build and first-iterate components. The earlier
 # hypothesis that the growth is mostly per-hour DSO solver state retained across the loop is therefore
 # NOT what the isolated measurement shows at T = 10, and is recorded as refuted-as-dominant (it exists,
 # it is just small). The consolidation/certify component is ≈ 0 (−0.100 GiB net retained): no large
@@ -480,7 +480,7 @@ hl = only(filter(r -> r.fixture == "ieee8500" && r.density == 1.0, sweep_rows))
 # builds +4.024 GiB — 2.26× and 2.33× their T = 10 values for T going 10 → 24 (2.4×), i.e. the build
 # components are ~linear in T because each of the 123 JuMP models is ~linear in T. The T = 24 process
 # peaked at 6,366,664 KiB = 6.07 GiB with builds ALONE — before any solve — which is the quantitative
-# bridge to Phase-35's 11.52 GiB full-solve peak (builds + first-solve retained state + loop churn).
+# bridge to the original sweep's 11.52 GiB full-solve peak (builds + first-solve retained state + loop churn).
 #
 # **T = 24, density 0.1: loop attribution honestly NOT ESTABLISHED — the full run was earlyoom-killed.**
 # The full staged run (`p39-attr-d0.1-T24`) was SIGTERM'd by earlyoom during the ANCHOR itself (row
@@ -488,8 +488,8 @@ hl = only(filter(r -> r.fixture == "ieee8500" && r.density == 1.0, sweep_rows))
 # `runs/p39-attr-d0.1-T24.oom_earlyoom`: two SIGTERMs at 06:19:20/06:19:30, VmRSS 5950/5885 MiB at kill;
 # MaxRSS 7,820,096 KiB = 7.46 GiB, `runs/p39-attr-d0.1-T24.time`). The host state at launch explains it:
 # 6,307 MiB available with 10,057 MiB swap already used (`runs/p39-attr-d0.1-T24.free_before`), versus
-# ~10.3 GiB available / 1.5 GiB swap when Phase 35 measured this point successfully (11.52 GiB peak,
-# 10.17 GiB loop delta — those Phase-35 figures REMAIN the standing T = 24 observations). Per this file's
+# ~10.3 GiB available / 1.5 GiB swap when the original sweep measured this point successfully (11.52 GiB peak,
+# 10.17 GiB loop delta — those original figures REMAIN the standing T = 24 observations). Per this file's
 # own protocol ("one attempt per ladder step; no retry after a kill", section 5) the full point was not
 # retried; one REDUCED build-only attempt (`--stage 2`, no anchor/loop/certify) completed and is the
 # source of the T = 24 build numbers above. The stage-1 rows for T = 24 in the CSV come from that
@@ -498,7 +498,7 @@ hl = only(filter(r -> r.fixture == "ieee8500" && r.density == 1.0, sweep_rows))
 # future, quieter-host T = 24 run — builds ~4.95 GiB, first iterate ~3.3 GiB if it scales like the
 # builds, per-iterate retention small — is inference, NOT measurement, and is labelled as such.
 #
-# **Cross-check against the Phase-35 profiler (+0.41 vs +0.23 GiB DSO build).** The Phase-35 staged
+# **Cross-check against the earlier profiler (+0.41 vs +0.23 GiB DSO build).** The earlier staged
 # profile (`memory_profile.csv`, fixture=ieee8500, density 0.1, T = 10; runs `p35-prof-ieee8500-s2`/
 # `-s3` in `point_resources.csv`) measured `build_dso_opt` at +0.23 GiB (1,102,128 → 1,340,200 KiB) and
 # the first `optimize!` at +0.89 GiB. This harness's staged DSO build measures +0.408 GiB on the same
@@ -511,7 +511,7 @@ hl = only(filter(r -> r.fixture == "ieee8500" && r.density == 1.0, sweep_rows))
 # regression. For the same reason the T = 10 component table above is measured in an anchor-warmed
 # process and carries its tolerances for exactly this class of context noise.
 #
-# **What this section does NOT establish.** No T = 24 loop attribution (earlyoom; Phase-35's whole-call
+# **What this section does NOT establish.** No T = 24 loop attribution (earlyoom; the original whole-call
 # figures stand, unsplit). No scaling exponent in T (two points, and the second is build-only). No
 # per-stage churn split (would need allocation-site profiling — out of scope). No memory mitigation was
 # adopted or evaluated: the two dominant components are the 123 JuMP models themselves (DSO + 122

@@ -51,7 +51,9 @@ end
 # `0x01 == 1` as equal, which would hide a literal-type (dispatch) change.
 function streq(a, b)
     if a isa Expr
-        return b isa Expr && a.head === b.head && length(a.args) == length(b.args) &&
+        return b isa Expr &&
+               a.head === b.head &&
+               length(a.args) == length(b.args) &&
                all(streq(x, y) for (x, y) in zip(a.args, b.args))
     elseif a isa QuoteNode
         return b isa QuoteNode && streq(a.value, b.value)
@@ -83,13 +85,23 @@ end
 
 function gitshow(root, ref, path)
     io = IOBuffer()
-    p = run(pipeline(ignorestatus(`git -C $root show $ref:$path`); stdout = io, stderr = devnull))
+    p = run(
+        pipeline(
+            ignorestatus(`git -C $root show $ref:$path`);
+            stdout = io,
+            stderr = devnull,
+        ),
+    )
     return success(p) ? String(take!(io)) : nothing
 end
 
-valid_ref(root, ref) =
-    success(pipeline(ignorestatus(`git -C $root rev-parse --verify --quiet $(ref * "^{commit}")`);
-                     stdout = devnull, stderr = devnull))
+valid_ref(root, ref) = success(
+    pipeline(
+        ignorestatus(`git -C $root rev-parse --verify --quiet $(ref * "^{commit}")`);
+        stdout = devnull,
+        stderr = devnull,
+    ),
+)
 
 # Absolute or cwd-relative path -> repository-root-relative path (nothing if outside the repo).
 function root_relative(root, p)
@@ -102,7 +114,7 @@ function root_relative(root, p)
 end
 
 function counts(v)
-    d = Dict{String,Int}()
+    d = Dict{String, Int}()
     for s in v
         d[s] = get(d, s, 0) + 1
     end
@@ -135,7 +147,10 @@ function main(args)
         println("ERROR: not inside a git repository")
         return 2
     end
-    valid_ref(root, ref) || (println("ERROR: bad REF $(repr(ref)) (not a commit here; shallow clone?)"); return 2)
+    valid_ref(root, ref) || (
+        println("ERROR: bad REF $(repr(ref)) (not a commit here; shallow clone?)");
+        return 2
+    )
     bad = false
     nchecked = 0
     for p0 in paths
@@ -151,13 +166,19 @@ function main(args)
         # Working-tree existence is checked FIRST: a path absent both at REF and on disk is a
         # typo/stale path, never a NEW file (even under --allow-new).
         if !isfile(file)
-            println(old === nothing ? "ERROR: $p0 exists neither at $ref nor in the working tree" :
-                                      "MISSING $p (absent in working tree)")
+            println(
+                old === nothing ?
+                "ERROR: $p0 exists neither at $ref nor in the working tree" :
+                "MISSING $p (absent in working tree)",
+            )
             bad = true
             continue
         end
         if old === nothing
-            println("NEW $p", allow_new ? "" : " (absent at $ref; pass --allow-new to accept)")
+            println(
+                "NEW $p",
+                allow_new ? "" : " (absent at $ref; pass --allow-new to accept)",
+            )
             allow_new || (bad = true)
             continue
         end
@@ -172,7 +193,8 @@ function main(args)
                 bad = true
             end
         elseif mode === :lit
-            so, sn = sort!(collect_numbers!(String[], eo)), sort!(collect_numbers!(String[], en))
+            so, sn =
+                sort!(collect_numbers!(String[], eo)), sort!(collect_numbers!(String[], en))
             if so == sn
                 println("EQUAL $p (numeric literals)")
             else
@@ -214,10 +236,17 @@ function selftest()
     check("code string", eq("error(\"a\")", "error(\"b\")"), false)
     # fail-closed CLI on a throwaway repository
     mktempdir() do d
-        g(args...) = run(pipeline(`git -C $d -c user.name=t -c user.email=t@t $args`; stdout = devnull, stderr = devnull))
+        g(args...) = run(
+            pipeline(
+                `git -C $d -c user.name=t -c user.email=t@t $args`;
+                stdout = devnull,
+                stderr = devnull,
+            ),
+        )
         g("init", "-q")
         write(joinpath(d, "a.jl"), "x = 1\n")
-        g("add", "a.jl"); g("commit", "-q", "-m", "init")
+        g("add", "a.jl");
+        g("commit", "-q", "-m", "init")
         q(args...) = redirect_stdout(devnull) do
             cd(() -> main(collect(String, args)), d)
         end
@@ -230,7 +259,11 @@ function selftest()
         check("new file allowed", q("--allow-new", "HEAD", "b.jl"), 0)
         check("no jl paths", q("HEAD", "README.md"), 2)
         check("nonexistent path fails", q("HEAD", "nope.jl"), 1)
-        check("nonexistent path fails under --allow-new", q("--allow-new", "HEAD", "nope.jl"), 1)
+        check(
+            "nonexistent path fails under --allow-new",
+            q("--allow-new", "HEAD", "nope.jl"),
+            1,
+        )
         write(joinpath(d, "a.jl"), "x = 1.0\n")
         check("literal type change", q("HEAD", "a.jl"), 1)
         write(joinpath(d, "a.jl"), "# comment\nx = 1\n")

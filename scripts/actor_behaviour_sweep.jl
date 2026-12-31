@@ -1,6 +1,6 @@
 # scripts/actor_behaviour_sweep.jl
 #
-# Phase 44 (ACTOR-01..04) -- effect of an actor objective (retail wedge) and of exogenous
+# Effect of an actor objective (retail wedge) and of exogenous
 # behavioural scenarios (partial compliance xi, opt-out, rebound r) on social welfare, DADP prices
 # and the settlement ledger.
 #
@@ -87,13 +87,57 @@ const RHO_MAX = 1e4
 const RHO0 = 5.0
 
 temperature_profile() = Float64[
-    19, 18, 17, 16, 16, 17, 19, 21, 23, 26, 28, 30,
-    31, 32, 32, 31, 29, 27, 25, 23, 22, 21, 20, 19,
+    19,
+    18,
+    17,
+    16,
+    16,
+    17,
+    19,
+    21,
+    23,
+    26,
+    28,
+    30,
+    31,
+    32,
+    32,
+    31,
+    29,
+    27,
+    25,
+    23,
+    22,
+    21,
+    20,
+    19,
 ]
 
 ieee123_lambda0() = Float64[
-    3.8, 3.7, 3.6, 3.6, 3.7, 4.0, 4.8, 5.8, 6.5, 6.2, 5.9, 5.7,
-    5.6, 5.8, 6.0, 6.8, 8.2, 9.0, 8.6, 7.4, 6.2, 5.2, 4.4, 4.0,
+    3.8,
+    3.7,
+    3.6,
+    3.6,
+    3.7,
+    4.0,
+    4.8,
+    5.8,
+    6.5,
+    6.2,
+    5.9,
+    5.7,
+    5.6,
+    5.8,
+    6.0,
+    6.8,
+    8.2,
+    9.0,
+    8.6,
+    7.4,
+    6.2,
+    5.2,
+    4.4,
+    4.0,
 ]
 
 # IEEE-13 price profile (test/fixtures_ieee13.jl `mem_price_profile`) = the same digitized shape.
@@ -114,12 +158,30 @@ function house(
     Ppv = Float64[pv_scale * p for p in prof.pv]
     Pdc = Float64[load_scale * d for d in prof.demand]
     therm = Thermostatic(
-        bus, 0.2, 0.05, 15.0, 30.0, 22.0, 0.0, 1.0 * dev_scale, 0.5, temperature_profile(),
+        bus,
+        0.2,
+        0.05,
+        15.0,
+        30.0,
+        22.0,
+        0.0,
+        1.0 * dev_scale,
+        0.5,
+        temperature_profile(),
     )
     defer = Deferrable(bus, 8, 16, 1.0 * dev_scale, 0.5 * dev_scale, 0.5)
     batt = PVBattery(
-        bus, 0.95, 1.0, batt_pmax, 0.0, batt_emax, batt_soc0,
-        BATT_λ_MIN, BATT_λ_MED, BATT_λ_MAX, Ppv,
+        bus,
+        0.95,
+        1.0,
+        batt_pmax,
+        0.0,
+        batt_emax,
+        batt_soc0,
+        BATT_λ_MIN,
+        BATT_λ_MED,
+        BATT_λ_MAX,
+        Ppv,
     )
     return Aggregator(bus, φ, [therm, defer, batt], Pdc)
 end
@@ -205,7 +267,8 @@ end
 
 function rebound_columns!(row, aggs, res)
     base = sum(TSODSO.baseline_net_load(aggs, T))
-    real = Float64[-sum(res.agr_dispatch[b][t] for b in keys(res.agr_dispatch)) for t in 1:T]
+    real =
+        Float64[-sum(res.agr_dispatch[b][t] for b in keys(res.agr_dispatch)) for t in 1:T]
     rb = rebound(base, real)
     row[:rebound_amount] = rb.rebound_amount
     row[:rebound_ratio] = rb.rebound_ratio            # NaN kept when no reduction occurs
@@ -262,8 +325,14 @@ function wedge_point(feeder, aggs, m, W_opt)
     t0 = time()
     λ₀ = ieee13_lambda0()
     kw = (
-        T = T, λ₀ = λ₀, ρ = 100.0, tol = 1e-6, maxiter = 700,
-        ε_abs = 1e-6, ε_rel = 1e-7, allow_export = true,
+        T = T,
+        λ₀ = λ₀,
+        ρ = 100.0,
+        tol = 1e-6,
+        maxiter = 700,
+        ε_abs = 1e-6,
+        ε_rel = 1e-7,
+        allow_export = true,
     )
     try
         h = length(aggs) ÷ 2
@@ -289,14 +358,19 @@ function wedge_point(feeder, aggs, m, W_opt)
         # centralized cross-check under the same wedge (never decides the verdict)
         try
             cm = solve_welfare(
-                feeder, ConvexBranchFlow(), aggs; T = T, λ₀ = λ₀, allow_export = true,
+                feeder,
+                ConvexBranchFlow(),
+                aggs;
+                T = T,
+                λ₀ = λ₀,
+                allow_export = true,
                 actors = ports,
             )
             row[:cent_welfare] = Float64(cm[2])
             row[:cent_dadp_gap] = maximum(abs.(res.dadp[1, :] .- cm[3]))
         catch e2
-            row[:detail] = get(row, :detail, "") * " | cent_crosscheck_failed:" *
-                           sanitize(typeof(e2))
+            row[:detail] =
+                get(row, :detail, "") * " | cent_crosscheck_failed:" * sanitize(typeof(e2))
         end
     catch e
         refuse!(row, e)
@@ -307,19 +381,41 @@ end
 
 # ---- upsert ----------------------------------------------------------------------------------
 const KEYCOLS = (:fixture, :wedge, :xi, :opt_out, :r, :seed)
-# FIXED, deterministic output column order (WR-05): the rows are `Dict`s whose iteration order is
+# FIXED, deterministic output column order: the rows are `Dict`s whose iteration order is
 # hash-dependent, so the CSV columns are always re-selected in this order. A column that no row
 # carries is omitted (e.g. `detail` appears only once a refusal is recorded); a column not listed
 # here is an error rather than a silently scrambled position.
 # `runtime_s` is a WALL-CLOCK measurement: it is informational only and is NOT reproducible
 # across runs/machines. Every other column is deterministic (seeded, single process).
 const COLS = (
-    :fixture, :wedge, :xi, :opt_out, :r, :seed, :verdict, :status, :detail, :iters,
-    :welfare, :cent_welfare, :cent_dadp_gap, :dW_abs, :dW_rel, :actor_objective,
-    :dadp_mean, :dadp_max, :n_increase_hours, :n_reduction_hours,
-    :rebound_amount, :rebound_ratio,
-    :ledger_wholesale, :ledger_merchandising, :ledger_total_aggregators,
-    :ledger_total_actor_1, :ledger_total_actor_2, :ledger_residual,
+    :fixture,
+    :wedge,
+    :xi,
+    :opt_out,
+    :r,
+    :seed,
+    :verdict,
+    :status,
+    :detail,
+    :iters,
+    :welfare,
+    :cent_welfare,
+    :cent_dadp_gap,
+    :dW_abs,
+    :dW_rel,
+    :actor_objective,
+    :dadp_mean,
+    :dadp_max,
+    :n_increase_hours,
+    :n_reduction_hours,
+    :rebound_amount,
+    :rebound_ratio,
+    :ledger_wholesale,
+    :ledger_merchandising,
+    :ledger_total_aggregators,
+    :ledger_total_actor_1,
+    :ledger_total_actor_2,
+    :ledger_residual,
     :runtime_s,
 )
 
@@ -337,7 +433,9 @@ function upsert!(rows)
     allrows = Dict{String, Dict{Symbol, Any}}()
     order = String[]
     for r in eachrow(old)
-        d = Dict{Symbol, Any}(Symbol(k) => (ismissing(v) ? missing : v) for (k, v) in pairs(r))
+        d = Dict{Symbol, Any}(
+            Symbol(k) => (ismissing(v) ? missing : v) for (k, v) in pairs(r)
+        )
         k = join((string(d[c]) for c in KEYCOLS), "|")
         haskey(allrows, k) || push!(order, k)
         allrows[k] = d
@@ -359,8 +457,16 @@ end
 function show_row(r)
     @printf(
         "%-18s m=%-4s xi=%-4s oo=%-4s r=%-10s s=%d  %-24s W=%s dW=%s t=%.0fs\n",
-        r[:fixture], r[:wedge], r[:xi], r[:opt_out], r[:r], r[:seed], r[:verdict],
-        get(r, :welfare, "NA"), get(r, :dW_abs, "NA"), r[:runtime_s],
+        r[:fixture],
+        r[:wedge],
+        r[:xi],
+        r[:opt_out],
+        r[:r],
+        r[:seed],
+        r[:verdict],
+        get(r, :welfare, "NA"),
+        get(r, :dW_abs, "NA"),
+        r[:runtime_s],
     )
 end
 
@@ -370,9 +476,17 @@ function main()
     f13 = ieee13_modified()
     a13 = ieee13_population(f13)
     W_opt13 = solve_admm(
-        f13, ConvexBranchFlow(), a13;
-        T = T, λ₀ = ieee13_lambda0(), ρ = 100.0, tol = 1e-6, maxiter = 700,
-        ε_abs = 1e-6, ε_rel = 1e-7, allow_export = true,
+        f13,
+        ConvexBranchFlow(),
+        a13;
+        T = T,
+        λ₀ = ieee13_lambda0(),
+        ρ = 100.0,
+        tol = 1e-6,
+        maxiter = 700,
+        ε_abs = 1e-6,
+        ε_rel = 1e-7,
+        allow_export = true,
     ).welfare
     for m in WEDGES
         r = wedge_point(f13, a13, m, W_opt13)

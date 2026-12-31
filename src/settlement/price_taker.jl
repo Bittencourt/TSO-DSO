@@ -3,7 +3,7 @@
 # SEAM: thin counterfactual dispatch at FIXED exogenous prices — the price-taker
 # QP behind the `:flat`/`:tou` tariff legs (SETL-02).
 #
-# THE ONE DELIBERATE DIFFERENCE FROM THE ADMM MECHANISM (research-locked, Phase-41):
+# THE ONE DELIBERATE DIFFERENCE FROM THE ADMM MECHANISM (research-locked):
 # this builder mirrors `build_agr_opt` (`src/admm/AgrOpt.jl:134-192`) and
 # `_fit_opt_solve`'s self-contained solve shape (`src/pricing/fit.jl:155-245`)
 # VERBATIM — `Model(select_optimizer(QP()))` → `ModelContext` → `contribute!`
@@ -24,12 +24,12 @@
 # counterfactual IS the deliverable — the asymmetry vs `fit_baseline`'s batteryless
 # A4 is a documented comparison property, not a simplification.
 #
-# BATTERY CERTIFICATE (report semantics, Pitfall 1): `assert_battery_complementarity!`
+# BATTERY CERTIFICATE (report semantics): `assert_battery_complementarity!`
 # supports only `(:error, :warn)` (`src/models/welfare_solve.jl:358`); this file
 # implements the research's `:report` semantics by calling it with
 # `on_violation = :error` inside try/catch and recording the `CertificateError` on
 # the result — `battery_certificate = :refused` + the message. A refusal is a
-# MEASURED OUTCOME (Phase-40 refusal precedent), never a dropped dispatch, and τ is
+# MEASURED OUTCOME (case-A refusal precedent), never a dropped dispatch, and τ is
 # NEVER loosened: it stays at the ADMM-consolidation discipline `τ_batt = 1e-3`.
 # V2G EVs get the EV co-charge certificate the same way, recorded as its own
 # `ev_certificate` at `TAU_EV_ADMM`, the EV tolerance that call site pairs with `τ_batt`.
@@ -143,7 +143,7 @@ Returns:
   - `ev_message` — the EV refusal message (`""` otherwise).
 
 `τ_batt = 1e-3` is the ADMM-consolidation discipline — NEVER loosen it to make a
-leg pass (the honesty policy; Phase-40 refusal precedent).
+leg pass (the honesty policy; case-A refusal precedent).
 `τ_ev = TAU_EV_ADMM` is the EV tolerance paired with `τ_batt = 1e-3` at the ADMM final
 consolidation, the same rule that picks `τ_batt` here, and must never be loosened either.
 
@@ -234,8 +234,8 @@ Readability alias for [`price_taker_dispatches`](@ref) at the HOUSEHOLD level
 (SETL-01's per-household attribution): at a fixed price the aggregator problem
 separates across member houses, so each house re-solves its own tiny QP at the
 same price and the sums reconcile to the aggregator's dispatch/utility within a
-measured tolerance (Pitfall 5 — never claimed bitwise). Houses ARE single-house
-`Aggregator`s per the Phase-40 construction (`_case_a_house`).
+measured tolerance (never claimed bitwise). Houses ARE single-house
+`Aggregator`s per the case-A population construction (`_case_a_house`).
 """
 function household_dispatches(
     houses::AbstractVector{<:Aggregator},

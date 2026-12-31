@@ -1,6 +1,6 @@
 # src/actors/Portfolio.jl
 #
-# SEAM: grouping of single-bus site `Aggregator`s into an actor (Phase 44, ACTOR-01).
+# SEAM: grouping of single-bus site `Aggregator`s into an actor.
 # A `Portfolio` carries ONE objective for all its sites (no per-site override). It is named
 # `Portfolio`, not `Actor`, because `const Actor` already exists in
 # src/settlement/SettlementLedger.jl.
@@ -53,7 +53,9 @@ function _expand_actors(
             ArgumentError("Portfolio $(p.name): a site is not among the given aggregators"),
         )
         site_actor[i] == 0 || throw(
-            ArgumentError("Portfolio $(p.name): a site already belongs to another portfolio"),
+            ArgumentError(
+                "Portfolio $(p.name): a site already belongs to another portfolio",
+            ),
         )
         site_actor[i] = k
         site_objective[i] = p.objective
@@ -66,7 +68,7 @@ end
 """
     SlotTable
 
-The consensus axis of the slot ADMM branch (Phase 44, ACTOR-03): one ADMM coupling pair per
+The consensus axis of the slot ADMM branch: one ADMM coupling pair per
 SLOT keyed by (actor, bus) instead of one per load node. Fields: `ids` (ascending slot ids),
 `bus` (slot -> feeder bus), `actor` (slot -> portfolio index), `site` (slot -> index into the
 flat aggregator vector). Built by `build_slot_table`; internal (unexported).
@@ -98,8 +100,9 @@ function build_slot_table(
         ),
     )
     for (i, b) in enumerate(site_buses)
-        1 <= b <= N ||
-            throw(ArgumentError("build_slot_table: site $i bus=$b is outside feeder buses 1:$N"))
+        1 <= b <= N || throw(
+            ArgumentError("build_slot_table: site $i bus=$b is outside feeder buses 1:$N"),
+        )
     end
     bus = Dict{Int, Int}()
     actor = Dict{Int, Int}()

@@ -104,7 +104,7 @@ a `solve_admm` result whose `status` is not `:converged` — the per-aggregator 
 keys exist ONLY on the converged path, so there is NO certified price to settle on
 (e.g. a wall-clock budget stop). Typed so measurement scripts can RECORD the budget
 stop by type instead of sniffing the message: an unrelated `ArgumentError` that merely
-mentions `:converged` propagates (review WR-05).
+mentions `:converged` propagates.
 """
 struct UnconvergedAdmmError <: TSODSOError
     msg::String
@@ -140,5 +140,5 @@ const STATUS_VOCABULARY = (
     run_stochastic = (:solved, :oos_infeasible_skipped, :oos_inexact_skipped),
 )
 
-export TSODSOError, SolveFailedError, CertificateError, ConvergenceError,
-    UnconvergedAdmmError
+export TSODSOError,
+    SolveFailedError, CertificateError, ConvergenceError, UnconvergedAdmmError

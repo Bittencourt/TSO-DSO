@@ -99,7 +99,7 @@ horizon `T` (the rung-1 `solve_linear` stays untouched as a regression). It:
 Returns `(ctx, objective_value, dadp)` where `dadp = dual.(balance_p[bus, :])` at the
 FIRST aggregator's bus (the distribution price / DADP over the horizon).
 
-`actors` (Phase 44, optional `Vector{Portfolio}` partitioning `aggregators`; the positional
+`actors` (optional `Vector{Portfolio}` partitioning `aggregators`; the positional
 vector stays the solve order): each portfolio's objective applies to all its sites. A
 [`ProfitObjective`](@ref) adds `Σ_t m_t·net_t` (net injection) to a LOCAL copy of the welfare
 objective only (never `ctx.objective`; a zero wedge is not short-circuited). It is a weighted
@@ -134,8 +134,8 @@ function solve_welfare(
     # return value and gates acceptance behind its OWN measured, named primal-dual gap bound
     # (FIT_SITE3_ALMOST_GAP_TOL) BEFORE trusting `objective_value` (see src/pricing/fit.jl).
     allow_almost::Bool = false,
-    # Phase 44 (ACTOR-01): per-portfolio actor objectives. `nothing` (default) leaves every
-    # line below byte-identical. See the `actors` paragraph of the docstring.
+    # Per-portfolio actor objectives. `nothing` (default) leaves every line below
+    # unchanged. See the `actors` paragraph of the docstring.
     actors::Union{Nothing, AbstractVector{Portfolio}} = nothing,
 )
     # Boundary guards: empty aggregators ⇒ no priced load / no
@@ -320,7 +320,7 @@ function solve_welfare(
     on_violation = problem_class(pf) isa SOCP ? :error : :warn
     assert_battery_complementarity!(ctx; τ = τ, T = T, on_violation = on_violation)
 
-    # V2G ElectricVehicle certificate (43-02): trait-routed selection makes this a no-op on
+    # V2G ElectricVehicle certificate: trait-routed selection makes this a no-op on
     # EV-free populations; same problem-class-aware on_violation convention as the battery check
     # (non-SOCP oracle paths report, SOCP path throws). Its τ is its OWN measured constant.
     assert_ev_complementarity!(ctx; T = T, on_violation = on_violation)

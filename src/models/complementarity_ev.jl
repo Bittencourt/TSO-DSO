@@ -11,7 +11,7 @@
 # optimum (the repo's own App. C η<1 finding, welfare_solve.jl:309-321). This certificate VERIFIES
 # `p_ch[t]·p_dch[t] < τ_ev·Pmax²` after every solve and REPORTS the honest boundary.
 #
-# SELECTION. Trait-routed over the type-paired device stash (`ctx.agg_device_types`, 43-01): an
+# SELECTION. Trait-routed over the type-paired device stash (`ctx.agg_device_types`): an
 # entry is EV-checked iff its paired type has `storage_kind === :ev` AND it carries a `p_dch`
 # leg (V1G has none, so it is trivially compliant). There is NO legacy shape fallback: the EV is a
 # new device and its vars would false-match the battery shape, which is exactly why the battery
@@ -45,7 +45,7 @@
 # τ = 1e-3: a co-charge leg pair above ~0.045% of Pmax on each side already trips it. The negative-
 # price co-charge fixture sits at ratio ≈ 0.8 of Pmax² -- ~4e6× above TAU_EV, unambiguous.
 #
-# ADMM FINAL-CONSOLIDATION τ (`TAU_EV_ADMM`, MEASURED 2026-11-02, review WR-03). The ADMM final
+# ADMM FINAL-CONSOLIDATION τ (`TAU_EV_ADMM`, MEASURED 2026-11-02). The ADMM final
 # re-solve runs the certificate on an AGR-OPT whose prices carry the augmented-Lagrangian terms
 # (legitimately off exact consensus), a different regime from the centralized solve above, so the
 # centralized `TAU_EV` is NOT reused there (the battery needed the same split: τ_batt = 1e-3).

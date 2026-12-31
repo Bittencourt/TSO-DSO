@@ -366,7 +366,7 @@ function build_dso_opt(
     # cases are byte-for-byte unaffected — same load_nodes, same model shape.
     agg_buses = Set(agg.bus for agg in aggregators)
     load_nodes = sort!(collect(agg_buses))
-    # Phase 44 slot branch (`slots::SlotTable`): the coupling axis is the slot ids; a slot's
+    # Slot branch (`slots::SlotTable`): the coupling axis is the slot ids; a slot's
     # injection lands at its bus. `nothing` (legacy) runs every line below exactly as before.
     slot_bus = nothing
     if slots !== nothing
@@ -384,7 +384,9 @@ function build_dso_opt(
     # 3.23). Summed over any aggregators sharing a bus; the temporal guard mirrors Aggregator.
     q_draw = Dict{Int, Vector{Float64}}(j => zeros(Float64, T) for j in load_nodes)
     # concrete (possibly empty) map, never `nothing`, so `site_slot[k]` infers on the slot branch
-    site_slot = slots === nothing ? Dict{Int, Int}() : Dict{Int, Int}(v => s for (s, v) in slots.site)
+    site_slot =
+        slots === nothing ? Dict{Int, Int}() :
+        Dict{Int, Int}(v => s for (s, v) in slots.site)
     for (k, agg) in enumerate(aggregators)
         length(agg.Pdc) >= T || throw(
             ArgumentError(
@@ -449,7 +451,13 @@ function build_dso_opt(
         # Bit-for-bit identical to the original `reactive_consensus = false` build: inject the CONSTANT
         # draw directly, no qag_dso variable, no ctx.meta[:qag_dso] key.
         for j in load_nodes, t in 1:T
-            add_to_residual!(ctx, :Rq, slot_bus === nothing ? j : slot_bus[j], t, q_draw[j][t])
+            add_to_residual!(
+                ctx,
+                :Rq,
+                slot_bus === nothing ? j : slot_bus[j],
+                t,
+                q_draw[j][t],
+            )
         end
     elseif mode == ReactiveMode.CERTIFIED
         # Bit-for-bit identical to the original `reactive_consensus = true` build:
@@ -459,7 +467,13 @@ function build_dso_opt(
         # `:qag_pin` registration is UNCONDITIONAL in this branch (never skip it).
         @variable(model, qag_dso[j = load_nodes, t = 1:T])
         for j in load_nodes, t in 1:T
-            add_to_residual!(ctx, :Rq, slot_bus === nothing ? j : slot_bus[j], t, qag_dso[j, t])
+            add_to_residual!(
+                ctx,
+                :Rq,
+                slot_bus === nothing ? j : slot_bus[j],
+                t,
+                qag_dso[j, t],
+            )
         end
         @constraint(model, qag_pin[j = load_nodes, t = 1:T], qag_dso[j, t] == q_draw[j][t])
         register_constraint!(ctx, :qag_pin, qag_pin)
@@ -471,7 +485,13 @@ function build_dso_opt(
         # dual-ascent loop and carrying its own ρ_q-scaled quadratic penalty (see (5) below).
         @variable(model, qag_dso[j = load_nodes, t = 1:T])
         for j in load_nodes, t in 1:T
-            add_to_residual!(ctx, :Rq, slot_bus === nothing ? j : slot_bus[j], t, qag_dso[j, t])
+            add_to_residual!(
+                ctx,
+                :Rq,
+                slot_bus === nothing ? j : slot_bus[j],
+                t,
+                qag_dso[j, t],
+            )
         end
         ctx.meta[:qag_dso] = qag_dso
     else

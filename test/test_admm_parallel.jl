@@ -1,15 +1,14 @@
 # test/test_admm_parallel.jl
 #
-# Seam: the Phase-39 opt-in threaded AGR executor on `solve_admm` (plan 39-02) —
-# PAR-01's fail-loud 1-thread guard, PAR-02's BITWISE serial-vs-threaded equality on the
-# multi-aggregator minimal scenario (IEEE-13, 10 aggregators, seed 7, T=24), and PAR-05's
-# additive per-aggregator result keys.
+# Seam: the opt-in threaded AGR executor on `solve_admm` — the fail-loud 1-thread guard,
+# BITWISE serial-vs-threaded equality on the multi-aggregator minimal scenario (IEEE-13,
+# 10 aggregators, seed 7, T=24), and the additive per-aggregator result keys.
 #
 # GOLDEN POLICY: the equality bar is literal `==` on Float64 traces/welfare/prices — NEVER a
 # tolerance-based compare (a tolerance would launder a genuine parallel difference); `isequal`
 # only for the NaN-bearing `exact_maxgap`. The default serial path's knife-edge canary
 # (test_admm_knifeedge_canary.jl: iters = 56, welfare = -4823.66604824162) is never re-pinned
-# here; the canary-after-parallel same-process check lives in Task 3's verify command.
+# here; the canary-after-parallel same-process check is run separately.
 #
 # THREAD GATING: the executor is fail-loud under `parallel = true` with
 # `Threads.nthreads() == 1` (ArgumentError, no silent serial fallback). The equality item
@@ -17,7 +16,7 @@
 # exact 4-thread invocation) — every such skip record is allowlisted by exact key in
 # test/expected_broken.txt; an unlisted skip FAILS the run (runtests.jl guard).
 #
-# BLAS HYGIENE (Pitfall 1): the threaded executor pins `BLAS.set_num_threads(1)`
+# BLAS HYGIENE: the threaded executor pins `BLAS.set_num_threads(1)`
 # process-globally mid-run; `solve_admm` restores it in its own `finally`, and these items
 # save/restore around the whole body so no later test item (including the canary) inherits a
 # perturbed BLAS config.
@@ -97,18 +96,18 @@ end
             )
 
             # Process-global BLAS state: snapshot once, restore in `finally` on EVERY exit
-            # path (Pitfall 1 — an unrestored pin poisons every later item, incl. the canary).
+            # path (an unrestored pin poisons every later item, incl. the canary).
             blas0 = BLAS.get_num_threads()
             try
                 r1 = solve_admm(feeder, pf, aggs; solve_kw..., parallel = false)
                 r2 = solve_admm(feeder, pf, aggs; solve_kw..., parallel = true)
 
                 # Loud measured values BEFORE the assertions (canary attribution style), plus
-                # the spike-005 gate provenance: the threaded executor is enabled ONLY on that
-                # spike's documented PASS (plan 39-01).
+                # the concurrency-gate provenance: the threaded executor is enabled ONLY on
+                # the documented PASS of the Clarabel concurrency check.
                 @info "admm parallel: serial-vs-threaded equality (BITWISE bar)" serial_iters =
                     r1.iters threaded_iters = r2.iters serial_welfare = r1.welfare threaded_welfare =
-                    r2.welfare gate = "spike 005 verdict PASS — threaded @spawn Clarabel solves bitwise-equal to serial under the production configuration" gate_artifact = ".planning/spikes/005-clarabel-concurrency/README.md"
+                    r2.welfare gate = "Clarabel concurrency check PASS — threaded @spawn Clarabel solves bitwise-equal to serial under the production configuration"
 
                 # BITWISE, field-wise — never the whole NamedTuple (`AdmmResiduals` is MUTABLE:
                 # default `==` is identity), never a tolerance-based compare (golden policy).

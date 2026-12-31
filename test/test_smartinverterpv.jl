@@ -1,16 +1,16 @@
 # Seam: devices/SmartInverterPV.jl
 #
-# Phase 43 plan 04 (DEV-09, DEV-10b). SmartInverterPV is PV with a smart-inverter reactive
-# capability, as a SEPARATE device (the FourQuadBESS precedent; PVBattery is NOT widened):
-# curtailable `pv_used[t] <= Ppv[t]` plus a sign-free `q[t]`, tied by ONE ANONYMOUS per-t
-# apparent-power cone `[S_inv, pv_used[t], q[t]] in SecondOrderCone()`. Neither pv_used nor q
+# SmartInverterPV is PV with a smart-inverter reactive capability, as a SEPARATE device (the
+# FourQuadBESS precedent; PVBattery is NOT widened): curtailable `pv_used[t] <= Ppv[t]` plus
+# a sign-free `q[t]`, tied by ONE ANONYMOUS per-t apparent-power cone `[S_inv, pv_used[t],
+# q[t]] in SecondOrderCone()`. Neither pv_used nor q
 # carries a device utility term: both are priced ONLY through the network balances.
 #
 # Every item name contains "smartinverterpv" so `occursin("smartinverterpv", ti.name)` selects it.
 #
 # Signature under test:  SmartInverterPV(bus, S_inv, Ppv)
 
-# MEASUREMENT-BEFORE-GOLDEN (DEV-10b): the centralized-vs-ADMM crossval bands below were MEASURED
+# MEASUREMENT-BEFORE-GOLDEN: the centralized-vs-ADMM crossval bands below were MEASURED
 # (2026-11-02) on the SmartInverterPV-only two-bus fixture (`TwoBusFixtures.two_bus_feeder`, T = 24,
 # rho = RHO_2BUS, SWING price lambda0 = 1 (hours 18..24, 1..4) | 12 (hours 5..8) | 4 (else), load
 # Pdc = 0.02*demand, Ppv = 0.06*pv profile, S_inv = 0.03 pu, aggregator phi = 0.90) across 5 seeds,
@@ -30,7 +30,7 @@
 # The bands are PINNED AT those observed maxima (rounded UP to 4 significant digits, never padded
 # to a round number): welfare atol 3.168e-5; lambda ||.||_2 atol 3.911e-6; mu_q ||.||_2 atol 4.622e-6.
 #
-# ROUTING NOTE (T-43-04-1): an explicit OFF/CERTIFIED reactive mode on a population containing a
+# ROUTING NOTE: an explicit OFF/CERTIFIED reactive mode on a population containing a
 # has_reactive_decision device FAILS LOUD (DsoOpt.jl guard) -- the device's q would otherwise be silently
 # dropped from the network model. So the "routing proof" below is: (a) CERTIFIED throws, never
 # silently bypasses; (b) LIVE publishes a no-slack :balance_q certificate that prices the device's q;

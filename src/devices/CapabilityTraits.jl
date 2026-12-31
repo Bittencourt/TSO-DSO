@@ -5,8 +5,8 @@
 # WHY THIS FILE EXISTS (and why the overrides do NOT live in the device files):
 # the existing device source files (PVBattery.jl, Thermostatic.jl, FourQuadBESS.jl,
 # FixedCapacitor.jl, Deferrable.jl, Interruptible.jl, Scenario.jl) are
-# byte-identical GOLDEN files — the project's golden policy forbids touching them,
-# and this phase's gate audit requires ZERO diffs on them. The `is_flexible_load`
+# frozen GOLDEN files — the project's golden policy forbids touching them,
+# and the gate audit requires ZERO diffs on them. The `is_flexible_load`
 # precedent (AbstractDevice.jl) defines traits on the abstract type with one-line
 # defaults; its per-device overrides live inside the device files only because
 # those files were being written anyway. For the REFACTOR traits
@@ -29,12 +29,12 @@ has_reactive_decision(::FourQuadBESS) = true
 # selection reads off the type-paired stash):
 storage_kind(::Type{<:PVBattery}) = :battery
 storage_kind(::Type{<:FourQuadBESS}) = :four_quadrant
-# ElectricVehicle (43-02): its vars carry the battery SHAPE (p_ch/p_dch, no :q), which would
+# ElectricVehicle: its vars carry the battery SHAPE (p_ch/p_dch, no :q), which would
 # false-match the battery certificate's shape predicate. `:ev` routes it to its OWN certificate
 # (`assert_ev_complementarity!`) and keeps battery semantics off EV vars.
 storage_kind(::Type{<:ElectricVehicle}) = :ev
 
-# --- behavioural wrappers (phase 44, ACTOR-04) --------------------------------------------
+# --- behavioural wrappers -----------------------------------------------------------------
 # Wrapper traits FORWARD the inner device's (a wrapper must never acquire or lose another
 # regime's semantics). OptOut stores the inner traits at construction and is `:none` for storage
 # (a constant baseline has no storage dynamics, vars = (;)).

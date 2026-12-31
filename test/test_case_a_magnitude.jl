@@ -1,5 +1,5 @@
-# Seam: scripts/lib/case_a_common.jl — the Phase 42 case-a-magnitude structural
-# invariants: the SIGN-SAFE welfare-gain definition (REPRO-03's headline quantity) and the
+# Seam: scripts/lib/case_a_common.jl — the case-a-magnitude structural
+# invariants: the SIGN-SAFE welfare-gain definition (the headline quantity) and the
 # fail-loud pre-registration protocol guard. FAST-LANE items: no solving, no TSODSO import
 # (pure Julia + git only), seconds each — every item `include`s the lib via the
 # repo-root-relative path and must not pay the package load. NO golden is pinned on the
@@ -12,10 +12,9 @@
 # with INLINE identity flags (`-c user.name/-c user.email`, gpg signing off) so the tests
 # are hermetic — no dependence on any global git identity.
 #
-# 42-04 placement decision (recorded per the plan's Task-1 instruction): the device-variant
-# rebuild helper (`case_a_houses_variant`), its alignment tripwire
-# (`assert_houses_map_aligned`) and the bus-level roll-up (`case_a_variant_rollup`) live in
-# `scripts/lib/case_a_common.jl` (the plan frontmatter's artifact path). The lib stays
+# Placement decision: the device-variant rebuild helper (`case_a_houses_variant`), its
+# alignment tripwire (`assert_houses_map_aligned`) and the bus-level roll-up
+# (`case_a_variant_rollup`) live in `scripts/lib/case_a_common.jl`. The lib stays
 # include-composable without TSODSO (the guard/gain items above never load it): the rebuild
 # helpers reference TSODSO ONLY through `TSODSO.X`-qualified names resolved at CALL time, so
 # an `include` succeeds anywhere while a CALL requires `using TSODSO` first — the runner and
@@ -120,9 +119,9 @@ end
 end
 
 @testitem "magnitude runner source contract: pre-planned values match the protocol" begin
-    # The source-level no-free-form-search guard (42-03-PLAN Task 1): the runner's
-    # pre-planned values — the AGR ladder rungs, the protocol seed set, the mode
-    # whitelist, the registered population, the pre-registration guard, and the locked
+    # The source-level no-free-form-search guard: the runner's pre-planned values — the AGR
+    # ladder rungs, the protocol seed set, the mode whitelist, the registered population,
+    # the pre-registration guard, and the locked
     # ρ source — are pinned AS COMMITTED TEXT in `scripts/case_a_magnitude.jl`, so
     # silently adding a rung/seed/mode (or swapping the gain definition) shows up as a
     # test failure unless the protocol (42-CASE-A-PROTOCOL.md) is amended too — the
@@ -132,7 +131,7 @@ end
     #
     # Assertion hygiene: every assertion is `occursin`-based, NEVER count-based (a
     # comment mentioning a pinned value would self-invalidate a grep-count gate). The
-    # mode-whitelist assertion is CONTAINS-not-exact on purpose: later waves EXTEND the
+    # mode-whitelist assertion is CONTAINS-not-exact on purpose: later modes EXTEND the
     # whitelist with crosscheck/lenses/ablation-* modes, and this contract must stay
     # green through those extensions — only removal/rename of a registered mode fails.
     src_path = joinpath(@__DIR__, "..", "scripts", "case_a_magnitude.jl")
@@ -154,7 +153,7 @@ end
     @test occursin("assert_protocol_registered", src)
 
     # (4) The mode whitelist CONTAINS `headline` and `proxy` — contains-not-exact (the
-    #     whitelist is extendable by later waves; it must never shrink or rename these).
+    #     whitelist is extendable by later modes; it must never shrink or rename these).
     @test occursin("headline", src)
     @test occursin("proxy", src)
 
@@ -177,22 +176,21 @@ end
 end
 
 @testitem "magnitude committed CSVs: schema, honest statuses, Δ identity" begin
-    # Structural item over the COMMITTED artifacts (42-03-PLAN Task 3; fast lane — reads
-    # results, NO solving): the CSVs are the evidence chain, so this re-derives every
-    # identity algebraically — a hand-edited CSV breaks visibly. The status vocabulary is
+    # Structural item over the COMMITTED artifacts (fast lane — reads results, NO solving):
+    # the CSVs are the evidence chain, so this re-derives every identity algebraically — a
+    # hand-edited CSV breaks visibly. The status vocabulary is
     # the honesty policy's (protocol §4/§5): `error:<TypeName>` prefix rows (refusals are
     # data), the known ok-forms, the typed `:budget_exceeded` honest early exit, and
     # `reused` (a row copied from another committed CSV — provenance-transparent reuse,
-    # never re-solved, never fabricated; emitted by 42-04's population-axis rows, so the
+    # never re-solved, never fabricated; emitted by the population-axis rows, so the
     # vocabulary must admit it — MED-2). Its `note` must name the source file+row.
     #
     # The Δ identity is ALGEBRAIC, not a magnitude golden (golden policy): wherever BOTH
     # welfares are present and numeric, delta_w re-derives as their difference and
     # delta_pct as 100·delta_w/|welfare_fit| (sign-safe denominator). The lens-row
-    # ledger checks (lens_summary.csv, written from 42-05 onward — LOW-4): the
-    # settlement-ledger structural identities, PER KIND (WR-02) — on the derived
-    # tariffs (dadp/flat/tou) `merchandising_surplus == dso_total` (the ledger's
-    # named-line ALIAS: `build_settlement_ledger` sets merchandising_surplus =
+    # ledger checks (lens_summary.csv): the settlement-ledger structural identities,
+    # PER KIND — on the derived tariffs (dadp/flat/tou) `merchandising_surplus == dso_total`
+    # (the ledger's named-line ALIAS: `build_settlement_ledger` sets merchandising_surplus =
     # balances[:dso], the same balance), while the FIT-ok leg DELIBERATELY breaks that
     # alias — comparison.jl sets `merchandising_surplus = dso_total − wholesale_total`
     # (the FIT bills are the DSO's collections and the wholesale cost comes back out)
@@ -201,8 +199,8 @@ end
     # mirror). NOT `welfare ≈ dso + merch + aggs`: the social welfare's ledger
     # companions are the UTILITY sums (device disutility, ≈ −3.78e5 at 784 houses),
     # which are not summary columns — the assumed four-line identity fails on the
-    # committed Phase-41 ground artifact itself (42-05 correction: the identity was
-    # written before any lens artifact existed).
+    # committed ground artifact itself (the identity was written before any lens
+    # artifact existed).
     using CSV
     using DataFrames: DataFrame, eachrow
 
@@ -217,7 +215,6 @@ end
         df = CSV.read(csv, DataFrame)
         for r in eachrow(df)
             # provenance: every row auditable to its environment + exact protocol version
-            # (T-42-03-3)
             @test hasproperty(r, :protocol_sha)
             @test !isempty(string(coalesce(r.protocol_sha, "")))
             @test hasproperty(r, :julia_version)
@@ -252,8 +249,8 @@ end
                     rtol = 1e-9,
                 )
             end
-            # the lens-row ledger checks (only once 42-05 writes lens_summary.csv).
-            # The merchandising_surplus identity is PER KIND (WR-02): the
+            # the lens-row ledger checks (only once lens_summary.csv is written).
+            # The merchandising_surplus identity is PER KIND: the
             # derived-tariff ALIAS for dadp/flat/tou (build_settlement_ledger:
             # merchandising_surplus = balances[:dso] = dso_total), but
             # dso_total − wholesale_total on the FIT-ok leg (comparison.jl sets it
@@ -266,9 +263,9 @@ end
                 if tariff in ("dadp", "flat", "tou") &&
                    all(c -> hasproperty(r, c), (:dso_total, :merchandising_surplus)) &&
                    all(
-                    v -> v isa Real && isfinite(v),
-                    (r.dso_total, r.merchandising_surplus),
-                )
+                       v -> v isa Real && isfinite(v),
+                       (r.dso_total, r.merchandising_surplus),
+                   )
                     @test isapprox(
                         Float64(r.merchandising_surplus),
                         Float64(r.dso_total);
@@ -277,13 +274,13 @@ end
                 end
                 if tariff == "fit" &&
                    all(
-                    c -> hasproperty(r, c),
-                    (:dso_total, :wholesale_total, :merchandising_surplus),
-                ) &&
+                       c -> hasproperty(r, c),
+                       (:dso_total, :wholesale_total, :merchandising_surplus),
+                   ) &&
                    all(
-                    v -> v isa Real && isfinite(v),
-                    (r.dso_total, r.wholesale_total, r.merchandising_surplus),
-                )
+                       v -> v isa Real && isfinite(v),
+                       (r.dso_total, r.wholesale_total, r.merchandising_surplus),
+                   )
                     @test isapprox(
                         Float64(r.merchandising_surplus),
                         Float64(r.dso_total) - Float64(r.wholesale_total);
@@ -307,12 +304,12 @@ end
 end
 
 @testitem "magnitude ablation source contract: axis Dicts match the protocol" begin
-    # The 42-04 source-level no-free-form-search guard (42-04-PLAN Task 1; the 42-03
-    # source-contract pattern generalized to the four REPRO-05 ablation axes): each axis
-    # Dict is pinned AS COMMITTED TEXT — the exact protocol-pinned variant set
+    # The source-level no-free-form-search guard (the runner source-contract pattern
+    # generalized to the four ablation axes): each axis Dict is pinned AS COMMITTED TEXT —
+    # the exact protocol-pinned variant set
     # (42-CASE-A-PROTOCOL.md §7) must appear as one `axis => [...]` line, so silently
     # adding/removing/rewording a variant is a visible script edit + test edit + protocol
-    # amendment (the deliberate-act friction, T-42-04-1).
+    # amendment (the deliberate-act friction).
     #
     # FAST LANE: reads the runner as TEXT — no include, no execution, no solving.
     # Assertion hygiene: `occursin`-based, NEVER count-based; the mode-whitelist assertion
@@ -329,7 +326,7 @@ end
     )
     # (b) price_range (protocol §7b): the registered :mem signal + elementwise λ₀ scalings.
     @test occursin("\"price_range\" => [\"registered\", \"scale_0.5\", \"scale_2.0\"]", src)
-    # (c) population (protocol §7c): the two pinned proxies, the Phase-40 nested-prefix
+    # (c) population (protocol §7c): the two pinned proxies, the nested-prefix
     #     ladder fractions (case_a_scaling.jl DEFAULT_LADDER_FRACTIONS), and the headline
     #     row itself (full_784 — reused, never re-run). Pinned as the exact multi-line
     #     Dict entry (the list exceeds the 92-char formatter margin, so the committed
@@ -362,7 +359,7 @@ end
 end
 
 @testitem "magnitude device-variant rebuild: batteries_out drops exactly PVBattery everywhere" begin
-    # 42-04-PLAN Task 1, rebuild item 1 (T-42-04-2): the `batteries_out` variant drops
+    # Rebuild item 1: the `batteries_out` variant drops
     # EXACTLY the PVBattery from every house — the Thermostatic + Deferrable pair survives
     # untouched, house count and map order are unchanged, and the variant map's PV
     # attribution is recomputed from the ACTUAL device sets (no house is :pv anymore).
@@ -419,7 +416,7 @@ end
 end
 
 @testitem "magnitude device-variant rebuild: pv_half is a prefix split with consistent map" begin
-    # 42-04-PLAN Task 1, rebuild item 2 (T-42-04-2): the `pv_half` variant keeps the
+    # Rebuild item 2: the `pv_half` variant keeps the
     # 3-device set for the FIRST HALF of the prefix (in household-map order) and drops the
     # PVBattery from the rest; the variant map's pv_group/device_set agree with the ACTUAL
     # device sets house-for-house; the bus-level roll-up yields exactly one aggregator per
@@ -465,7 +462,7 @@ end
 end
 
 @testitem "magnitude device-variant rebuild: drift tripwire fails loudly" begin
-    # 42-04-PLAN Task 1, rebuild item 3 (T-42-04-2): the rebuild's alignment tripwire
+    # Rebuild item 3: the rebuild's alignment tripwire
     # (the tariff_comparison.jl:511-518 fail-loud shape) must ERROR when the rebuilt
     # houses disagree with the household map — here the map rows are handed in REVERSED
     # order (a perturbed house order), and the error message must name the drift.
@@ -553,7 +550,7 @@ end
 end
 
 @testitem "magnitude rung outcome: a non-budget, non-certified status is recorded verbatim" begin
-    # WR-01 regression pin: the `else` branch of `run_rung_outcome` stamped EVERY
+    # Regression pin: the `else` branch of `run_rung_outcome` stamped EVERY
     # non-certified returned result `:budget_exceeded` with a wall-clock-budget
     # explanation — honest only while `solve_admm`'s status vocabulary is exactly
     # `:converged | :budget_exceeded` (STATUS_VOCABULARY, src/core/errors.jl). Nothing
@@ -595,8 +592,8 @@ end
 
 @testitem "magnitude reproducibility: 784-house seed-42 ladder+gain re-run agrees with the committed magnitude.csv row" tags =
     [:magnitude, :slow] begin
-    # 42-06-PLAN Task 1 — the gate-then-golden closure (REPRO-03/04 evidence chain, last
-    # link): the committed seed-42 headline row is re-derived LIVE — the frozen registered
+    # The gate-then-golden closure (evidence chain, last link): the committed seed-42
+    # headline row is re-derived LIVE — the frozen registered
     # configuration (protocol §2) built at seed 42, the pre-registered AGR ladder run to
     # certification (protocol §4, stop-on-first-certified), the unchanged fit_baseline FIT
     # leg with its ONE pinned retry (protocol §5) — and asserted against the committed
@@ -634,7 +631,7 @@ end
 
     # ---- the committed seed-42 gain row — SKIP-PROOF: its absence is a LOUD error ----
     # The committed measurement is a PREREQUISITE, never optional: no seed-42 gain row in
-    # magnitude.csv means the 42-05 headline never ran, and this item must error, not skip.
+    # magnitude.csv means the headline never ran, and this item must error, not skip.
     isfile(MAGNITUDE_CSV) || error(
         "magnitude reproducibility: $MAGNITUDE_CSV does not exist — the committed " *
         "seed-42 headline measurement is a prerequisite of this item (run " *
@@ -672,12 +669,12 @@ end
     live = live_gains[1]
     live_w = Float64(live.welfare_dadp)
 
-    # ---- the PINNED BAND (gate-then-golden, 40-06 discipline: measured first, pinned
+    # ---- the PINNED BAND (gate-then-golden discipline: measured first, pinned
     # verbatim) — WELFARE_RTOL = 1e-8 = 10 × the observed live-vs-committed welfare
     # relative delta (0.0 — bit-exact reproduction, probe of 2026-10-26: default rung
     # error:CertificateError iters=80, gap_1e-10 converged iters=80, welfare
     # -378163.5654347284, FIT error:SolveFailedError at attempt + retry — ALL identical
-    # to the committed row), floored at the 40-06 solver-noise welfare floor 1e-8.
+    # to the committed row), floored at the solver-noise welfare floor 1e-8.
     # Headroom over THIS measurement, never a pre-loosened universal band.
     WELFARE_RTOL = 1e-8
 

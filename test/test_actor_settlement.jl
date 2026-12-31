@@ -1,7 +1,7 @@
 # test/test_actor_settlement.jl
 #
-# Seam: actor profit line in the Phase-41 settlement layer (plan 44-06, ACTOR-02 profit line,
-# ACTOR-03 shared-bus adapters, ACTOR-04 effects on settlement / rebound). Pure post-solve
+# Seam: actor profit line in the settlement layer (profit line, shared-bus adapters,
+# behavioural effects on settlement / rebound). Pure post-solve
 # accounting: `build_settlement_ledger(...; actor_wedges)` appends one conserving mirror pair
 # per (site, hour) `(:actor, id) <-> (:aggregator, bus)` of amount `m_t * load_t`, so
 # `balances[(:actor, id)] = sum m*load` (the reported profit) and `ledger_residual == 0.0` EXACTLY.
@@ -25,7 +25,32 @@
     const LAMBDA0 = 4.0
     const TOL_PROFIT = 1e-12
 
-    temp() = Float64[19, 18, 17, 16, 16, 17, 19, 21, 23, 26, 28, 30, 31, 32, 32, 31, 29, 27, 25, 23, 22, 21, 20, 19]
+    temp() = Float64[
+        19,
+        18,
+        17,
+        16,
+        16,
+        17,
+        19,
+        21,
+        23,
+        26,
+        28,
+        30,
+        31,
+        32,
+        32,
+        31,
+        29,
+        27,
+        25,
+        23,
+        22,
+        21,
+        20,
+        19,
+    ]
     function feeder2()
         return Feeder(
             [Bus(1, 0.95, 1.05, true), Bus(2, 0.95, 1.05, false)],
@@ -35,10 +60,17 @@
     end
     function feeder4(r = 0.05)
         return Feeder(
-            [Bus(1, 0.95, 1.05, true), Bus(2, 0.95, 1.05, false),
-                Bus(3, 0.95, 1.05, false), Bus(4, 0.95, 1.05, false)],
-            [Branch(1, 2, r, r, SMAX_NO_LIMIT), Branch(2, 3, r, r, SMAX_NO_LIMIT),
-                Branch(3, 4, r, r, SMAX_NO_LIMIT)],
+            [
+                Bus(1, 0.95, 1.05, true),
+                Bus(2, 0.95, 1.05, false),
+                Bus(3, 0.95, 1.05, false),
+                Bus(4, 0.95, 1.05, false),
+            ],
+            [
+                Branch(1, 2, r, r, SMAX_NO_LIMIT),
+                Branch(2, 3, r, r, SMAX_NO_LIMIT),
+                Branch(3, 4, r, r, SMAX_NO_LIMIT),
+            ],
             1,
         )
     end
@@ -48,7 +80,10 @@
         Pdc = Float64[ls * d for d in prof.demand]
         devs = AbstractDevice[]
         if flex
-            push!(devs, Thermostatic(bus, 0.2, 0.05, 15.0, 30.0, 22.0, 0.0, 1.0, 0.5, temp()))
+            push!(
+                devs,
+                Thermostatic(bus, 0.2, 0.05, 15.0, 30.0, 22.0, 0.0, 1.0, 0.5, temp()),
+            )
             push!(devs, Deferrable(bus, 8, 16, 1.0, 0.5, 0.5))
         end
         push!(devs, PVBattery(bus, 0.95, 1.0, 0.05, 0.0, 0.1, 0.05, 3.8, 6.2, 8.9, Ppv))
@@ -57,8 +92,13 @@
     lambda0() = fill(LAMBDA0, T)
     cent_opt() = select_optimizer(SOCP(); tol_gap_abs = 1e-10, tol_gap_rel = 1e-10)
     admm_kw(; ρ = 5.0, maxiter = 800) = (
-        T = T, λ₀ = lambda0(), ρ = ρ, allow_export = true, maxiter = maxiter,
-        ε_abs = 1e-7, ε_rel = 1e-8,
+        T = T,
+        λ₀ = lambda0(),
+        ρ = ρ,
+        allow_export = true,
+        maxiter = maxiter,
+        ε_abs = 1e-7,
+        ε_rel = 1e-8,
     )
     # 4-bus population: sites at buses 2, 3, 3, 4 (two sites at bus 3)
     function pop4(seed)
@@ -75,7 +115,9 @@
         return [
             Portfolio(sites[1], sites[2]; name = :A, objective = ProfitObjective(0.5)),
             Portfolio(
-                sites[3], sites[4]; name = :B,
+                sites[3],
+                sites[4];
+                name = :B,
                 objective = profit_b ? ProfitObjective(wb) : WelfareObjective(),
             ),
         ]
@@ -84,8 +126,14 @@
         sites = pop4(seed)
         ports = ports4(sites; profit_b = profit_b)
         ctx, W, dadp = solve_welfare(
-            feeder4(), ConvexBranchFlow(), sites; T = T, λ₀ = lambda0(),
-            allow_export = true, optimizer = cent_opt(), actors = ports,
+            feeder4(),
+            ConvexBranchFlow(),
+            sites;
+            T = T,
+            λ₀ = lambda0(),
+            allow_export = true,
+            optimizer = cent_opt(),
+            actors = ports,
         )
         return (; sites, ports, ctx, W, dadp)
     end
@@ -116,8 +164,13 @@ end
     sites = F.pop4(F.SEEDS[1])
     # plain welfare solve: NO actors at all
     ctx, W, dadp = solve_welfare(
-        F.feeder4(), ConvexBranchFlow(), sites; T = F.T, λ₀ = F.lambda0(),
-        allow_export = true, optimizer = F.cent_opt(),
+        F.feeder4(),
+        ConvexBranchFlow(),
+        sites;
+        T = F.T,
+        λ₀ = F.lambda0(),
+        allow_export = true,
+        optimizer = F.cent_opt(),
     )
     input = settlement_input(ctx; T = F.T, λ₀ = F.lambda0())
     l0 = build_settlement_ledger(input)
@@ -131,8 +184,15 @@ end
     @test length(l1.transfers) == 2 * (length(input.buses) * F.T + F.T)
     # same through the primitive entry point
     l2 = build_settlement_ledger(
-        input.prices, input.bus_nets, input.bus_utilities, input.p_import, input.λ₀,
-        input.buses; T = input.T, source = input.source, actor_wedges = nothing,
+        input.prices,
+        input.bus_nets,
+        input.bus_utilities,
+        input.p_import,
+        input.λ₀,
+        input.buses;
+        T = input.T,
+        source = input.source,
+        actor_wedges = nothing,
     )
     @test l2.transfers == l0.transfers && l2.balances == l0.balances
 end
@@ -160,16 +220,31 @@ end
         @test all(row -> length(row.m) == F.T && length(row.net) == F.T, r.rows)
         # actor line equals the independent sum of m * load over the portfolio's sites
         for k in 1:2
-            @test isapprox(r.led.balances[(:actor, k)], F.row_profit(r.rows, k); atol = F.TOL_PROFIT, rtol = 0)
+            @test isapprox(
+                r.led.balances[(:actor, k)],
+                F.row_profit(r.rows, k);
+                atol = F.TOL_PROFIT,
+                rtol = 0,
+            )
             # ... and matches the solve's reported profit_by_actor
-            @test isapprox(r.led.balances[(:actor, k)], r.prof[k]; atol = F.TOL_PROFIT, rtol = 0)
+            @test isapprox(
+                r.led.balances[(:actor, k)],
+                r.prof[k];
+                atol = F.TOL_PROFIT,
+                rtol = 0,
+            )
         end
         # the mirror side: the aggregators pay exactly what the actors earn
         paid = 0.0
         for j in r.input.buses
             paid += r.led.balances[(:aggregator, j)] - r.base.balances[(:aggregator, j)]
         end
-        @test isapprox(paid, -(r.led.balances[(:actor, 1)] + r.led.balances[(:actor, 2)]); atol = F.TOL_PROFIT, rtol = 0)
+        @test isapprox(
+            paid,
+            -(r.led.balances[(:actor, 1)] + r.led.balances[(:actor, 2)]);
+            atol = F.TOL_PROFIT,
+            rtol = 0,
+        )
         # existing lines untouched: the base transfers are a prefix of the augmented ledger
         nb = length(r.base.transfers)
         @test r.led.transfers[1:nb] == r.base.transfers
@@ -180,7 +255,8 @@ end
         rows = TSODSO.actor_wedge_rows(c.ctx, c.ports, c.sites; T = F.T)
         @test all(row -> row.actor == 1, rows) && length(rows) == 2
         led = build_settlement_ledger(
-            settlement_input(c.ctx; T = F.T, λ₀ = F.lambda0()); actor_wedges = rows,
+            settlement_input(c.ctx; T = F.T, λ₀ = F.lambda0());
+            actor_wedges = rows,
         )
         @test !haskey(led.balances, (:actor, 2))
         @test ledger_residual(led) == 0.0
@@ -206,7 +282,8 @@ end
     @test input.bus_nets[3] != net(2)
     @test input.bus_nets[2] == net(1)
     @test input.bus_nets[4] == net(4)
-    @test input.bus_utilities[3] == Float64(value(ents[2].utility)) + Float64(value(ents[3].utility))
+    @test input.bus_utilities[3] ==
+          Float64(value(ents[2].utility)) + Float64(value(ents[3].utility))
     @test input.bus_utilities[2] == Float64(value(ents[1].utility))
     # a valid per-bus ledger
     led = build_settlement_ledger(input)
@@ -230,9 +307,11 @@ end
     slots_at(b) = sort([s for (s, bb) in r.slot_bus if bb == b])
     @test length(slots_at(3)) == 2 && length(slots_at(2)) == 1 && length(slots_at(4)) == 1
     s3 = slots_at(3)
-    @test input.bus_nets[3] == Float64.(r.agr_dispatch[s3[1]]) .+ Float64.(r.agr_dispatch[s3[2]])
+    @test input.bus_nets[3] ==
+          Float64.(r.agr_dispatch[s3[1]]) .+ Float64.(r.agr_dispatch[s3[2]])
     @test input.bus_nets[3] != Float64.(r.agr_dispatch[s3[1]])
-    @test input.bus_utilities[3] == Float64(r.agr_utility[s3[1]]) + Float64(r.agr_utility[s3[2]])
+    @test input.bus_utilities[3] ==
+          Float64(r.agr_utility[s3[1]]) + Float64(r.agr_utility[s3[2]])
     @test input.bus_nets[2] == Float64.(r.agr_dispatch[2])
     # valid ledger, and the wedge rows reproduce the solve's profit_by_actor
     rows = TSODSO.actor_wedge_rows(r, a.ports; T = F.T)
@@ -240,8 +319,18 @@ end
     led = build_settlement_ledger(input; actor_wedges = rows)
     @test ledger_residual(led) == 0.0
     for k in 1:2
-        @test isapprox(led.balances[(:actor, k)], r.actor.profit_by_actor[k]; atol = F.TOL_PROFIT, rtol = 0)
-        @test isapprox(led.balances[(:actor, k)], F.row_profit(rows, k); atol = F.TOL_PROFIT, rtol = 0)
+        @test isapprox(
+            led.balances[(:actor, k)],
+            r.actor.profit_by_actor[k];
+            atol = F.TOL_PROFIT,
+            rtol = 0,
+        )
+        @test isapprox(
+            led.balances[(:actor, k)],
+            F.row_profit(rows, k);
+            atol = F.TOL_PROFIT,
+            rtol = 0,
+        )
     end
 end
 
@@ -250,7 +339,10 @@ end
     using TSODSO
     using JuMP: value
     F = ActorSettlementFixtures
-    sites = [F.site(2, F.SEEDS[1]; ls = 0.05, ps = 0.01), F.site(3, F.SEEDS[1]; ls = 0.03, ps = 0.008)]
+    sites = [
+        F.site(2, F.SEEDS[1]; ls = 0.05, ps = 0.01),
+        F.site(3, F.SEEDS[1]; ls = 0.03, ps = 0.008),
+    ]
     ports = [Portfolio(sites[1]; objective = ProfitObjective(0.5)), Portfolio(sites[2])]
     r = solve_admm(F.feeder4(), ConvexBranchFlow(), sites; F.admm_kw()..., actors = ports)
     @test !haskey(r, :slot_bus)
@@ -261,7 +353,12 @@ end
     @test length(rows) == 1 && rows[1].bus == 2 && rows[1].actor == 1
     led = build_settlement_ledger(input; actor_wedges = rows)
     @test ledger_residual(led) == 0.0
-    @test isapprox(led.balances[(:actor, 1)], r.actor.profit_by_actor[1]; atol = F.TOL_PROFIT, rtol = 0)
+    @test isapprox(
+        led.balances[(:actor, 1)],
+        r.actor.profit_by_actor[1];
+        atol = F.TOL_PROFIT,
+        rtol = 0,
+    )
 end
 
 @testitem "actor settlement: rebound metric on a wrapped population" setup =
@@ -277,8 +374,13 @@ end
         raw = [F.site(2, F.SEEDS[1]; flex = true, ls = 0.05, ps = 0.01)]
         aggs = apply_behaviour(raw, spec; T = T)
         ctx, W, dadp = solve_welfare(
-            F.feeder2(), ConvexBranchFlow(), aggs; T = T, λ₀ = spike,
-            allow_export = true, optimizer = F.cent_opt(),
+            F.feeder2(),
+            ConvexBranchFlow(),
+            aggs;
+            T = T,
+            λ₀ = spike,
+            allow_export = true,
+            optimizer = F.cent_opt(),
         )
         base = sum(TSODSO.baseline_net_load(aggs, T))
         real = Float64[-sum(value(e.net[t]) for e in ctx.meta[:agg_net]) for t in 1:T]
@@ -292,7 +394,9 @@ end
     @test isnan(out.rb.rebound_ratio) == isempty(out.rb.reduction_hours)
     # no response at all: baseline against itself -> no reduction, NaN ratio, finite amount
     flat = rebound(out.base, out.base)
-    @test isempty(flat.reduction_hours) && isnan(flat.rebound_ratio) && flat.rebound_amount == 0.0
+    @test isempty(flat.reduction_hours) &&
+          isnan(flat.rebound_ratio) &&
+          flat.rebound_amount == 0.0
 end
 
 @testitem "actor settlement: V5 guards on wedge rows are fail-loud" setup =

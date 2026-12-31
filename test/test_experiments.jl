@@ -316,7 +316,7 @@ end
             @test dict["julia_version"] == string(VERSION)
             @test haskey(dict, "seed")
 
-            # PAR-04 (Phase 39): process provenance — thread counts measured live at save
+            # Process provenance — thread counts measured live at save
             # time, stored as ADDITIVE keys beside :julia_version. They describe the
             # PROCESS, not any executor choice: present for every strategy, never
             # `missing`, and equal to the live process values at assert time (nothing in

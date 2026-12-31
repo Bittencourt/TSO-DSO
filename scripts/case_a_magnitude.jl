@@ -1,9 +1,9 @@
 # scripts/case_a_magnitude.jl
 #
-# REPRO-03/04/05 (Phase 42): the pre-registered welfare-gain MAGNITUDE measurement —
-# DADP vs FIT on the thesis Case A configuration, under the committed pre-registration
-# protocol `.planning/phases/42-thesis-case-a-magnitude/42-CASE-A-PROTOCOL.md` (the guard
-# below REFUSES to run anything unless that file exists AND is committed).
+# The pre-registered welfare-gain MAGNITUDE measurement — DADP vs FIT on the thesis
+# Case A configuration, under the committed pre-registration protocol (`PROTOCOL_PATH` in
+# scripts/lib/case_a_common.jl; the guard below REFUSES to run anything unless that file
+# exists AND is committed).
 #
 # usage:
 #   julia --project=. scripts/case_a_magnitude.jl --mode headline [--seed 42] [--time-limit-s S]
@@ -25,8 +25,8 @@
 #             ladder (`AGR_TOL_RUNGS`, stop-on-first-certified, hard stop after the last
 #             rung) over `solve_admm` (the published-price engine), then the UNCHANGED
 #             `fit_baseline` FIT leg (batteryless by design, thesis Assumption A4), then
-#             the SIGN-SAFE registered gain. LONG-RUNNING (the 784-house measurement is
-#             plan 42-05's payload; certify machinery on the proxy mode first).
+#             the SIGN-SAFE registered gain. LONG-RUNNING (the 784-house measurement;
+#             certify machinery on the proxy mode first).
 #   proxy     The SAME code path (`_measure_point`) on the small protocol-pinned
 #             fixtures: IEEE-123 `:default` (seed 20260719 — the ≈+0.263% provenance
 #             fixture, `thesis_case123_repro.jl` SEED_IEEE123) first, then IEEE-13
@@ -35,7 +35,7 @@
 #             ieee13 records the KNOWN FIT INFEASIBLE (`error:SolveFailedError`,
 #             the committed `tariff_comparison.csv` precedent) — recorded, never
 #             re-tuned. `--seed` is rejected: the fixtures pin their own seeds.
-#   ablation-*  The REPRO-05 OFAT ablation axes (protocol §7), one axis per mode:
+#   ablation-*  The OFAT ablation axes (protocol §7), one axis per mode:
 #               `ablation-fit` (fit_params), `ablation-price` (price_range),
 #               `ablation-population` (population), `ablation-devices` (device_mix).
 #               Every axis/variant is a PRE-PLANNED Dict value (`ABLATION_AXES`, pinned by
@@ -51,8 +51,8 @@
 #               with `status = "reused"` provenance-transparent rows.
 #               `--variant` selects one Dict variant (or `all`, the default = the full
 #               axis); the population axis accepts the Dict-key fraction string (`1/78`)
-#               OR its decimal expansion, normalized to the Dict key. The full-axis heavy
-#               runs are plan 42-05's payload.
+#               OR its decimal expansion, normalized to the Dict key. The full-axis runs
+#               are heavy.
 #   crosscheck  The centralized CROSS-CHECK bound (protocol §6) at the registered anchor
 #               seed 42: `solve_welfare(feeder, pf, aggs; T, λ₀, allow_export = true)` on
 #               the registered population — on a `CertificateError` at the default
@@ -146,18 +146,18 @@ using CSV
 using DataFrames: DataFrame, eachrow, nrow
 using LinearAlgebra: BLAS
 
-include(joinpath(@__DIR__, "lib", "case_a_common.jl"))   # the 42-01 helpers: the guard,
+include(joinpath(@__DIR__, "lib", "case_a_common.jl"))   # the shared helpers: the guard,
 # welfare_gain, provenance_row, flatten_note — ONE shared definition, never re-derived here.
 
 # ---- the pre-planned values (the protocol, restated as runnable identity) ---------------------
 
-# The protocol seed set (42-CASE-A-PROTOCOL.md §3): 42 = primary/registered anchor with
+# The protocol seed set (protocol §3): 42 = primary/registered anchor with
 # every prior Case A artifact, 43–46 = the pre-registered spread. Adding a seed is a
 # protocol amendment + a script edit (this tuple is pinned by the source-contract test).
 const SEEDS = (42, 43, 44, 45, 46)
 const REGISTERED_SEED = first(SEEDS)
 
-# The mode whitelist. EXTENDABLE by later waves (crosscheck/lenses modes are planned) —
+# The mode whitelist. EXTENDABLE (crosscheck/lenses modes are planned) —
 # never shrink or rename a registered mode: the source-contract test pins the registered
 # members with contains-semantics on purpose.
 const MODES = (
@@ -184,7 +184,7 @@ const AGR_TOL_RUNGS = Dict{String, Union{Nothing, NamedTuple}}(
     # gapfeas_1e-12 (AMENDMENT 2026-10-26, first execution of this rung): the
     # pre-registered attrs `tol_feas_abs`/`tol_feas_rel` do NOT exist in the installed
     # Clarabel 0.11.1 (`Settings` carries a single `tol_feas` field) — the rung crashed
-    # with `FieldError` on its first-ever execution (42-05, price_range/scale_0.5). The
+    # with `FieldError` on its first-ever execution (price_range/scale_0.5). The
     # rung's pre-registered INTENT (protocol §4: feasibility tolerance 1e-12 on top of
     # rung 2) is executed as `tol_feas = 1e-12`; the rung NAME, its ladder position and
     # its last-resort role are unchanged. No gate, no ρ, no battery τ is touched.
@@ -224,17 +224,17 @@ const LENS_CSV = joinpath(OUT_DIR, "lens_summary.csv")
 
 # ---- the pre-planned OFAT ablation axes (protocol §7, verbatim) --------------------------------
 #
-# The four REPRO-05 axes with their EXACT protocol-pinned variant sets (42-CASE-A-PROTOCOL.md
-# §7; the Task-1 source-contract test pins each axis's variant list as committed text). The
-# Dict IS the entire permitted variant set per axis: adding a value requires editing this
-# Dict + a protocol amendment (the deliberate-act friction — T-42-04-1).
+# The four axes with their EXACT protocol-pinned variant sets (protocol §7; the
+# source-contract test pins each axis's variant list as committed text). The Dict IS the
+# entire permitted variant set per axis: adding a value requires editing this Dict + a
+# protocol amendment (the deliberate-act friction).
 const ABLATION_AXES = Dict{String, Vector{String}}(
     # (a) FIT price parameters (§7a): the registered page-93 triple + the symmetric
     #     multiplicative λ_export probes (×0.5 / ×2.0).
     "fit_params" => ["registered", "lam_export_half", "lam_export_double"],
     # (b) λ₀ scalings (§7b): the registered :mem signal + the elementwise probes.
     "price_range" => ["registered", "scale_0.5", "scale_2.0"],
-    # (c) population scale and fixtures (§7c): the two pinned proxies, the Phase-40
+    # (c) population scale and fixtures (§7c): the two pinned proxies, the
     #     nested-prefix ladder fractions (scripts/case_a_scaling.jl DEFAULT_LADDER_FRACTIONS),
     #     and the headline row itself (full_784 — reused, never re-run).
     "population" => [
@@ -260,7 +260,7 @@ const ABLATION_MODE_AXIS = Dict{String, String}(
     "ablation-devices" => "device_mix",
 )
 
-# The population-axis rung VALUES for the Dict-key fraction strings (§7c: the Phase-40
+# The population-axis rung VALUES for the Dict-key fraction strings (§7c: the
 # nested-prefix ladder, `scripts/case_a_scaling.jl:97` DEFAULT_LADDER_FRACTIONS). Guarded
 # below against drift from the population axis Dict.
 const POPULATION_RUNG_FRACTIONS = Dict{String, Float64}(
@@ -299,14 +299,14 @@ const POPULATION_VARIANT_FIXTURES = Dict{String, String}(
 const SEED_ABLATION = REGISTERED_SEED
 
 # The ablation upsert key: the plan's provenance identity (:axis, :variant, :seed,
-# :t_horizon) PLUS the row-granularity columns (:kind, :rung) — the 42-03 lesson: the
+# :t_horizon) PLUS the row-granularity columns (:kind, :rung) — a lesson learned: the
 # runner emits MULTIPLE rows per variant (one per ladder attempt + the gain/reuse row)
 # and upserts per row, so the bare identity key would make every write DELETE the
 # sibling rows of the same variant (a kill must leave captured rows).
 const ABLATION_KEY = (:axis, :variant, :seed, :t_horizon, :kind, :rung)
 
 # The per-run protocol SHA — filled by `main` from the guard, stamped on EVERY row
-# (tampering mitigations T-42-03-1/T-42-03-3: each row is auditable to the exact
+# (tampering mitigation: each row is auditable to the exact
 # protocol version that produced it).
 const PROTOCOL_SHA = Ref("")
 
@@ -322,7 +322,7 @@ end
 """
     _resolve_ablation_variants(mode, variant_spec) -> Vector{String}
 
-Validate `--variant` against the mode's pre-planned axis Dict (T-42-04-4: an unknown value
+Validate `--variant` against the mode's pre-planned axis Dict (an unknown value
 is an ArgumentError listing the permitted variants — misuse exits nonzero BEFORE any work).
 `nothing` (flag absent) and `"all"` both mean the FULL axis in protocol order. The
 population axis additionally accepts a rung fraction's decimal expansion (e.g.
@@ -409,7 +409,7 @@ parse_args!(args) = begin
     if haskey(ABLATION_MODE_AXIS, mode)
         # Ablation modes: --axis (when given) must name the mode's own axis; the seed is
         # the REGISTERED 42 only (protocol §3); --variant is validated against the axis
-        # Dict here — misuse exits nonzero before any work (T-42-04-4).
+        # Dict here — misuse exits nonzero before any work.
         mode_axis = ABLATION_MODE_AXIS[mode]
         axis === nothing ||
             axis == mode_axis ||
@@ -467,7 +467,7 @@ end
 
 ONE ladder rung: `solve_admm` at executor defaults (ρ = `ADMM().ρ` — the locked
 no-re-tuning configuration; maxiter/tolerances untouched) with the rung's conditional
-splat — the `default` rung adds NOTHING (byte-identical call); a tightened rung threads
+splat — the `default` rung adds NOTHING (identical call); a tightened rung threads
 `agr_optimizer = select_optimizer(QP(); rung_attrs...)` (the documented seam). A rung is
 CERTIFIED iff it returns `:converged` with a finite Real welfare (the function's own
 converged contract). Solver-outcome failures are RECORDED OUTCOMES per the honesty
@@ -505,7 +505,7 @@ function run_rung_outcome(feeder, pf, aggs; T::Int, λ₀, rung_attrs, time_limi
         else
             # Honest wall-clock early exit: `:budget_exceeded` carries no welfare BY
             # DESIGN (never a plausible-but-uncertified price) — a recorded outcome.
-            # Label GUARD (WR-01): only the ACTUAL budget status earns the
+            # Label GUARD: only the ACTUAL budget status earns the
             # `:budget_exceeded` label; ANY other non-certified status is recorded AS
             # ITSELF — never silently relabeled into a fabricated budget explanation.
             # (Today `solve_admm` returns only `:converged | :budget_exceeded` —
@@ -688,7 +688,7 @@ The FIT leg: `fit_baseline` UNCHANGED (batteryless by design, thesis Assumption 
 `on_inexact = :report` (protocol §5's registered call). `fit_prices` is the FIT price triple
 `(λ_import, λ_export, λ_self)` forwarded to `fit_baseline`'s documented kwargs — the
 registered default is the page-93 triple FROM THE MODEL'S OWN CONSTANTS (`FIT_λ_*`), so the
-default call is byte-identical to every pre-42-04 call; only the axis-(a) ablation variants
+default call is identical to every pre-ablation call; only the axis-(a) ablation variants
 pass a different triple (protocol §7a). On a typed solver failure
 (`SolveFailedError`/`CertificateError`/`ConvergenceError` — the committed ieee13-ground
 FIT INFEASIBLE precedent is exactly this class) the protocol-pinned ONE retry runs with
@@ -1013,7 +1013,7 @@ const LENS_COLS = Symbol[
     :t_horizon,
 ]
 
-# WR-04 discipline: the ACTIVE mode's artifact EXISTS (header-only when nothing was
+# Discipline: the ACTIVE mode's artifact EXISTS (header-only when nothing was
 # captured) BEFORE any failure branch — a run-level failure must ship its honest empty
 # table, never a missing FILE. Per-mode by design: each mode writes exactly its own
 # artifact, so the guarantee covers that mode's every exit path.
@@ -1068,7 +1068,7 @@ end
 
 function headline_main(seed::Int, time_limit_s)
     assert_protocol_registered()   # the guard is the mains' first statement too — the
-    # CLI path inherits it from main; a direct call is gated independently (T-42-03-1).
+    # CLI path inherits it from main; a direct call is gated independently.
     BLAS.set_num_threads(1)
     ensure_all_schemas("headline")
     println(
@@ -1123,7 +1123,7 @@ function headline_main(seed::Int, time_limit_s)
 end
 
 function proxy_main(time_limit_s)
-    assert_protocol_registered()   # the guard is the mains' first statement too (T-42-03-1)
+    assert_protocol_registered()   # the guard is the mains' first statement too
     BLAS.set_num_threads(1)
     ensure_all_schemas("proxy")
     println(
@@ -1160,7 +1160,7 @@ function proxy_main(time_limit_s)
     return nothing
 end
 
-# ---- crosscheck + lenses (REPRO-04 bound + settlement lenses; protocol §6, §1 lenses) ---------
+# ---- crosscheck + lenses (cross-check bound + settlement lenses; protocol §6, §1 lenses) ------
 
 """
     _certified_rung_row(seed::Int) -> DataFrameRow
@@ -1201,7 +1201,7 @@ end
 
 The certified rung's AGR optimizer factory via the documented seam (`AGR_TOL_RUNGS` attrs
 splatted into `select_optimizer(QP(); ...)`); the `default` rung resolves to `nothing`
-(byte-identical plain-factory path).
+(identical plain-factory path).
 """
 function _rung_optimizer(rung::AbstractString)
     haskey(AGR_TOL_RUNGS, rung) ||
@@ -1225,7 +1225,7 @@ measured `agreement.csv` path). The SOC-exactness gate is NEVER touched. `path` 
 which route certified (`:default` | TOL_GAP_PATH | `nothing` when both refused —
 the honest recorded outcome, `refused_kind` naming the final certificate). The tightened
 path symbol is the TOL_GAP_PATH constant (Symbol("tol_gap_1e-10")) — the bare literal
-`:tol_gap_1e-10` PARSES AS SUBTRACTION (Pitfall 6; the case_a_agreement precedent).
+`:tol_gap_1e-10` PARSES AS SUBTRACTION (the case_a_agreement precedent).
 """
 function _run_centralized_leg(feeder, pf, aggs; T::Int, λ₀)
     try
@@ -1268,7 +1268,7 @@ function _run_centralized_leg(feeder, pf, aggs; T::Int, λ₀)
 end
 
 function crosscheck_main(seed::Int, time_limit_s)
-    assert_protocol_registered()   # the guard is the mains' first statement (T-42-03-1)
+    assert_protocol_registered()   # the guard is the mains' first statement
     BLAS.set_num_threads(1)
     ensure_all_schemas("crosscheck")
     rung_row = _certified_rung_row(seed)
@@ -1411,7 +1411,7 @@ function crosscheck_main(seed::Int, time_limit_s)
 end
 
 function lenses_main(seed::Int, time_limit_s)
-    assert_protocol_registered()   # the guard is the mains' first statement (T-42-03-1)
+    assert_protocol_registered()   # the guard is the mains' first statement
     BLAS.set_num_threads(1)
     ensure_all_schemas("lenses")
     rung_row = _certified_rung_row(seed)
@@ -1515,7 +1515,7 @@ function lenses_main(seed::Int, time_limit_s)
     return nothing
 end
 
-# ---- OFAT ablation axes (REPRO-05; protocol §7) ------------------------------------------------
+# ---- OFAT ablation axes (protocol §7) ----------------------------------------------------------
 
 """
     _registered_case_a_build(seed) -> (; feeder, pf, aggs, λ₀)
@@ -1587,7 +1587,7 @@ end
 """
     _reused_gain_row(src_csv, src_desc, src) -> NamedTuple
 
-One provenance-transparent REUSE row (protocol §7c reuse discipline; T-42-04-3): the
+One provenance-transparent REUSE row (protocol §7c reuse discipline): the
 source gain row's measured values are copied verbatim, the status becomes `reused`, and
 the note NAMES the source CSV + row — reuse is never re-solved and never fabricated.
 """
@@ -1712,7 +1712,7 @@ function _fit_params_for_variant(v::AbstractString)
 end
 
 function ablation_fit_main(variants::Vector{String}, time_limit_s)
-    assert_protocol_registered()   # the guard is the mains' first statement (T-42-03-1)
+    assert_protocol_registered()   # the guard is the mains' first statement
     BLAS.set_num_threads(1)
     ensure_all_schemas("ablation-fit")
     headline = _certified_headline_row()
@@ -1803,7 +1803,7 @@ function _price_scale_for_variant(v::AbstractString)
 end
 
 function ablation_price_main(variants::Vector{String}, time_limit_s)
-    assert_protocol_registered()   # the guard is the mains' first statement (T-42-03-1)
+    assert_protocol_registered()   # the guard is the mains' first statement
     BLAS.set_num_threads(1)
     ensure_all_schemas("ablation-price")
     build = _registered_case_a_build(SEED_ABLATION)
@@ -1848,7 +1848,7 @@ function ablation_price_main(variants::Vector{String}, time_limit_s)
 end
 
 function ablation_population_main(variants::Vector{String}, time_limit_s)
-    assert_protocol_registered()   # the guard is the mains' first statement (T-42-03-1)
+    assert_protocol_registered()   # the guard is the mains' first statement
     BLAS.set_num_threads(1)
     ensure_all_schemas("ablation-population")
     feeder = build_feeder(FEEDER_SYM)
@@ -1989,7 +1989,7 @@ function _aggregators_structurally_equal(x, y)
 end
 
 function ablation_devices_main(variants::Vector{String}, time_limit_s)
-    assert_protocol_registered()   # the guard is the mains' first statement (T-42-03-1)
+    assert_protocol_registered()   # the guard is the mains' first statement
     BLAS.set_num_threads(1)
     ensure_all_schemas("ablation-devices")
     feeder = build_feeder(FEEDER_SYM)
@@ -2082,7 +2082,7 @@ end
 # ---- entry ------------------------------------------------------------------------------------
 
 function main(args)
-    # THE PRE-REGISTRATION GATE — the FIRST executed code path (T-42-03-1): no protocol
+    # THE PRE-REGISTRATION GATE — the FIRST executed code path: no protocol
     # file → no run; an uncommitted protocol → no run. Everything below exists only to
     # serve a measurement under the committed protocol version stamped on every row.
     PROTOCOL_SHA[] = assert_protocol_registered()

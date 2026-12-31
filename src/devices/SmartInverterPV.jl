@@ -1,6 +1,6 @@
 # src/devices/SmartInverterPV.jl
 #
-# SEAM: PV generator with a smart-inverter reactive capability (phase 43, DEV-09).
+# SEAM: PV generator with a smart-inverter reactive capability.
 #
 # Thesis assumption A3 (DER are active-only) is LIFTED for this device alone, as a SEPARATE
 # device -- the FourQuadBESS precedent -- so PVBattery's golden-tested surface is never widened.

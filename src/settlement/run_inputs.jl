@@ -150,7 +150,7 @@ function settlement_input(ctx::ModelContext; T::Int = _require_T(ctx), λ₀ = n
         net_b = Float64[value(entry.net[t]) for t in 1:T]
         u_b = Float64(value(entry.utility))
         if haskey(bus_nets, b)
-            # SEVERAL sites at one bus (Phase 44, ACTOR-03): SUM, never overwrite — a silent
+            # SEVERAL sites at one bus: SUM, never overwrite — a silent
             # overwrite would drop a site's dispatch from the ledger. First-seen bus is
             # assigned directly (no `0.0 + x`), so single-site populations are bit-identical.
             bus_nets[b] .+= net_b
@@ -198,7 +198,7 @@ function settlement_input(ctx::ModelContext; T::Int = _require_T(ctx), λ₀ = n
     ))
 end
 
-# Internal: per-bus reduction of a SLOT-keyed ADMM result (Phase 44, ACTOR-03). Nets and
+# Internal: per-bus reduction of a SLOT-keyed ADMM result. Nets and
 # utilities of the slots sharing a bus are SUMMED in ascending slot id (primary slot first);
 # the price row of a bus is the published `dadp` row (the primary slot's, `dadp` is one row per
 # distinct bus ascending), cross-checked against the primary slot's `agr_prices`.
@@ -252,7 +252,7 @@ ADMM adapter: read a CONVERGED `solve_admm` result NamedTuple into a
 [`SettlementInput`](@ref). Loud `UnconvergedAdmmError` (never a silent divide) unless
 `get(r, :status, :missing) == :converged` — the per-aggregator additive keys
 (`agr_dispatch`/`agr_utility`/`agr_prices`) exist ONLY on the `:converged` path and a
-`:budget_exceeded` stop carries NO certified price (Pitfall 4: settling an
+`:budget_exceeded` stop carries NO certified price (settling an
 unconverged iterate as if real is repudiation of the honesty policy).
 
 `λ₀` is REQUIRED here (the result NamedTuple does not carry it): pass the SAME
@@ -299,7 +299,7 @@ function settlement_input(r::NamedTuple; λ₀ = nothing)
             "one aggregator.",
         ),
     )
-    # Slot-keyed result (Phase 44, ACTOR-03): `agr_*` are keyed by SLOT id and `slot_bus` maps a
+    # Slot-keyed result: `agr_*` are keyed by SLOT id and `slot_bus` maps a
     # slot to its feeder bus; the ledger needs one entry per distinct bus. Legacy results (no
     # `slot_bus` key) keep the original bus-keyed reading below, statement for statement.
     slotted = haskey(r, :slot_bus)

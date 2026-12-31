@@ -11,7 +11,7 @@
 # MEASURED STATE (2026-10-24, Julia 1.12.5; agreement.csv rows seed=42/T=24):
 #
 #   • Centralized leg: the DEFAULT optimizer is REFUSED by the SOC-exactness gate
-#     (`CertificateError kind=:socp_exact` — the research-Pitfall-4 solver-precision
+#     (`CertificateError kind=:socp_exact` — a solver-precision
 #     artifact at full scale). With the SOLVER tightened (`tol_gap_abs/rel = 1e-10` —
 #     the test_admm.jl:42-50 precedent; the GATE itself is never touched) the point
 #     CERTIFIES: welfare = -378163.58894571784 (`centralized_optimizer = tol_gap_1e-10`).
@@ -21,11 +21,11 @@
 #     consolidation's battery-complementarity certificate REFUSES the converged point on
 #     CERTIFICATE NOISE (`CertificateError kind=:battery` — the product sits 0.04% over
 #     the ~1e-12 relative band at the per-house-divided battery scale). The bounded
-#     POP-04 solver-precision ladder (plan 40-06: default → gap_1e-10 → gap_1e-12 →
+#     solver-precision ladder (default → gap_1e-10 → gap_1e-12 →
 #     gapfeas_1e-12, stop-on-first-certified, HARD stop; the rung Dict in
-#     `scripts/case_a_agreement.jl` IS the ladder) measured through plan 40-05's
+#     `scripts/case_a_agreement.jl` IS the ladder) measured through the
 #     `agr_optimizer` seam: the FIRST rung, `gap_1e-10` (AGR Clarabel tol_gap_abs/rel =
-#     1e-10 — SOLVER convergence precision, every gate byte-identical), CERTIFIES the
+#     1e-10 — SOLVER convergence precision, every gate unchanged), CERTIFIES the
 #     full-population ADMM point (converged, 80 iters, welfare_admm =
 #     -378163.5654347284, exact_maxgap = 2.773411293424498e-10). The band below is
 #     pinned FROM that measurement — agreement.csv row (julia_version=1.12.5, seed=42,
@@ -48,7 +48,7 @@
 # (Julia 1.12.5, the tol_gap_1e-10 path): at the midday PV-saturation hours 9-14 the DLMP
 # floor is ZERO (saturated PV ⇒ zero marginal energy value — the thesis's own
 # over-generation regime), and 16/240 elements sit in [-1.9893e-6, -1.0e-7] at buses
-# 4/9/10 — SOLVER NOISE around that floor (STATE.md: the gate's detectability floor at
+# 4/9/10 — SOLVER NOISE around that floor (the gate's detectability floor at
 # default tolerance is ~1e-6), not genuine negative prices. The honest anchor is
 # therefore the zero-band-at-noise-scale check: every element finite, none below
 # -(10× the measured deepest excursion, floored at solver noise), and the
@@ -109,10 +109,10 @@
 
         # ADMM leg at the WINNING LADDER RUNG (agreement.csv row julia_version=1.12.5,
         # seed=42, t_horizon=24, agr_tol="gap_1e-10"): the tightened AGR Clarabel factory
-        # (tol_gap_abs/rel = 1e-10) threads through the plan-40-05 `agr_optimizer` seam
+        # (tol_gap_abs/rel = 1e-10) threads through the `agr_optimizer` seam
         # and clears the battery-certificate NOISE refusal the plain factory hits — the
         # SOLVER's convergence precision is what moved, the certificate band, tau_batt
-        # and every default are byte-identical. BLAS pinned to 1 first: the script's
+        # and every default are unchanged. BLAS pinned to 1 first: the script's
         # measurement footing (the run the band below cites was measured on).
         BLAS.set_num_threads(1)
         r = solve_admm(

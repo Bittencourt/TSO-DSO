@@ -3,7 +3,7 @@
 # oracle cross-check, adapter guards, household refinement, and the real-run identity on
 # the IEEE-13 ground fixture (both run kinds). Item names contain "settlement" so the
 # `occursin` filters select them; the real-run item is additionally tagged `:slow`.
-# Measured pins follow the gate-then-golden discipline (40-06 precedent): every tolerance
+# Measured pins follow the gate-then-golden discipline: every tolerance
 # is either algebraically exact or 10× a value measured live on this exact fixture, with
 # the measured value cited at the pin site. NEVER invent a constant.
 
@@ -172,7 +172,7 @@ end
     @test err isa ArgumentError
     @test occursin(":agg_net", sprint(showerror, err))
 
-    # (2) The ADMM adapter refuses any non-:converged status LOUDLY (Pitfall 4: the
+    # (2) The ADMM adapter refuses any non-:converged status LOUDLY (the
     # additive keys exist only on the :converged path; a :budget_exceeded stop carries
     # NO certified price). The message must name :converged.
     bad = (; status = :budget_exceeded, dadp = nothing, welfare = nothing, λ = nothing)
@@ -183,7 +183,7 @@ end
         e
     end
     @test err2 isa UnconvergedAdmmError
-    # Typed (WR-05): the refusal is NOT an ArgumentError — a misuse ArgumentError that
+    # Typed: the refusal is NOT an ArgumentError — a misuse ArgumentError that
     # merely mentions ":converged" must never be absorbable as a budget stop.
     @test !(err2 isa ArgumentError)
     @test occursin(":converged", sprint(showerror, err2))
@@ -314,9 +314,11 @@ end
         end
         b
     end
+    # The surplus is assembled along a different summation path than `(U - bill)/2`, so
+    # it can differ in the last bit across platforms/Julia patches (measured: 1 ulp).
     for h in led.households
         @test h.bill == bill_agg / 2
-        @test h.surplus == (input.bus_utilities[2] - bill_agg) / 2
+        @test isapprox(h.surplus, (input.bus_utilities[2] - bill_agg) / 2; rtol = 1e-12)
     end
 
     # Houses appear as (:house, id) actors and their balances are exactly -bill (they pay).
@@ -421,7 +423,7 @@ end
     end
 end
 
-# --- Tariffs (41-03 Task 1): revenue-neutral flat/TOU price construction ---------------
+# --- Tariffs: revenue-neutral flat/TOU price construction ---------------------------------
 
 @testitem "tariffs: revenue-neutral flat/TOU — hand-computed anchors + no-op guard" tags =
     [:settlement] begin
@@ -469,7 +471,7 @@ end
     using TSODSO: Bus, Branch, Feeder
     using JuMP
 
-    # Same fixture shape as the 41-01 ledger items: 2-bus radial, one PVBattery
+    # Same fixture shape as the ledger items: 2-bus radial, one PVBattery
     # aggregator, solve_welfare with priced export.
     feeder = Feeder(
         [Bus(1, 0.95, 1.05, true), Bus(2, 0.95, 1.05, false)],
@@ -581,7 +583,7 @@ end
     @test occursin("default_tou_bins", sprint(showerror, err2))
 end
 
-# --- Price-taker (41-03 Task 2): penalty-free counterfactual dispatch -------------------
+# --- Price-taker: penalty-free counterfactual dispatch ------------------------------------
 
 @testitem "price-taker: dispatch at the run's own DADP prices — finite, certificate :ok" tags =
     [:settlement] begin
@@ -649,7 +651,7 @@ end
     batt = PVBattery(2, 0.95, 1.0, 0.5, 0.0, 2.0, 1.0, 1.0, 2.0, 3.0, fill(0.2, T))
     agg = Aggregator(2, 0.9, [batt], fill(0.1, T))
 
-    # CONSTANT price vector (the :flat tariff degeneracy, Pitfall 1): the call MUST
+    # CONSTANT price vector (the :flat tariff degeneracy): the call MUST
     # return (never throw); BOTH certificate outcomes are valid recorded results —
     # degeneracy is solver-dependent and the honesty policy forbids tuning it away.
     res = price_taker_dispatch(agg, fill(30.0, T))
@@ -663,7 +665,7 @@ end
         res.battery_message
 end
 
-@testitem "price-taker: thermostatic-only aggregator reports :not_checked (WR-03 pin)" tags =
+@testitem "price-taker: thermostatic-only aggregator reports :not_checked (pinned)" tags =
     [:settlement] begin
     using TSODSO
     using TSODSO: Bus, Branch, Feeder
@@ -672,7 +674,7 @@ end
     # device vars in ctx.agg_device_vars but carries NO battery vars. The docstring
     # promises ":not_checked when the aggregator carries no battery vars"; the old
     # emptiness-based detection returned :ok here — a complementarity check that
-    # never ran, reported as checked-and-passed (review WR-03). Detection now keys
+    # never ran, reported as checked-and-passed. Detection now keys
     # on the check's own battery predicate (p_ch ∧ p_dch ∧ ¬q).
     feeder = Feeder(
         [Bus(1, 0.95, 1.05, true), Bus(2, 0.95, 1.05, false)],
@@ -866,7 +868,7 @@ end
     [:settlement] begin
     using TSODSO
 
-    # Two houses on bus 2 rebuilt from the EXACT Phase-40 primitives (identical draw
+    # Two houses on bus 2 rebuilt from the EXACT `_case_a_house` primitives (identical draw
     # to build_population's own — attribution cannot drift from the population),
     # rolled up per build_population's load-bearing shape (devices vcat, Pdc sum,
     # materialize.jl:578-596). T = 12: `_case_a_house`'s own Deferrable window is
@@ -905,7 +907,7 @@ end
     @info "price-taker separability (2 houses, T=4)" net_inf_norm = net_inf utility_gap =
         u_gap
     # At a fixed price the aggregator problem SEPARATES across member houses — the
-    # sums reconcile to within solver tolerance, NEVER claimed bitwise (Pitfall 5).
+    # sums reconcile to within solver tolerance, NEVER claimed bitwise.
     # Gate-then-golden pins (measured 2026-10-25, Julia 1.12.5, this fixture):
     #   net_inf_norm = 8.302723663710515e-8 → 10× measured = 8.302723663710515e-7;
     #   utility_gap  = 1.9731015754587133e-7 → 10× measured = 1.9731015754587133e-6.
@@ -931,7 +933,7 @@ end
     @test_throws ArgumentError price_taker_dispatches(Aggregator[], fill(30.0, T))
 end
 
-# --- AC feasibility status (41-03 Task 3): report, never throw --------------------------
+# --- AC feasibility status: report, never throw -------------------------------------------
 
 @testitem "ac-feasibility: benign DADP dispatch is :feasible — reported, never thrown" tags =
     [:settlement] begin
@@ -1102,22 +1104,22 @@ end
     @test_throws ArgumentError ac_feasibility_status(feeder, Aggregator[], [[0.0]]; T = 1)
 end
 
-# --- Tariff comparison runner (41-04): compare_tariffs -----------------------------------
+# --- Tariff comparison runner: compare_tariffs --------------------------------------------
 #
 # The runner is pure ASSEMBLY of the four validated settlement layers (ledger/adapters,
 # tariffs + price-taker, feasibility status, equity/rebound) over ONE solved DADP run.
 # These items pin: the four-leg row contract (statuses, never dropped legs), the
-# revenue-neutrality echo at the runner level (same constructors, same input — the 41-03
+# revenue-neutrality echo at the runner level (same constructors, same input — the tariff
 # fairness condition carries through), equity columns on bills AND surplus + the rebound
 # conventions (dadp baseline == itself ⇒ amount 0), the pv/bus/tercile breakouts (fit leg
 # excluded — the A1 asymmetry), and the real IEEE-13 ground run (:slow).
 # Gate-then-golden pins: every tolerance below carries its measured value at the pin site
 # (provisional 1e-12 in the RED commit, re-pinned from live measurement in GREEN).
 
-# 42-02: the `agr_optimizer` passthrough — compare_tariffs threads the caller-supplied AGR
+# The `agr_optimizer` passthrough — compare_tariffs threads the caller-supplied AGR
 # optimizer factory verbatim into the engine = :admm solve_admm call (the fit_optimizer/
 # time_limit_s precedent in the same signature). Default `nothing` = solve_admm's own
-# default factory = byte-identical behavior; both items below encode DEFAULT-EQUIVALENCE
+# default factory = identical behavior; both items below encode DEFAULT-EQUIVALENCE
 # (explicit `select_optimizer(QP())` / explicit `nothing` vs the kwarg-less call), never a
 # magnitude pin (golden policy — no fixture welfare value is pinned here).
 
@@ -1355,7 +1357,7 @@ end
     # equity_breakouts is non-empty (structure pinned by its own item below).
     @test nrow(res.equity_breakouts) > 0
 
-    # Guards (T-41-19) — each a loud ArgumentError BEFORE any solving:
+    # Guards — each a loud ArgumentError BEFORE any solving:
     # unknown engine
     @test_throws ArgumentError compare_tariffs(
         feeder,
@@ -1474,10 +1476,10 @@ end
     @test row_of["dadp"].fairness_total ≈ row_of["dadp"].total_payments rtol = 1e-15
 
     # THE locked fairness condition carried through the runner: flat and TOU are DERIVED
-    # by 41-03's own tested constructors from the SAME input, so they settle the SAME
+    # by the tested tariff constructors from the SAME input, so they settle the SAME
     # total at the DADP quantities. Gate-then-golden pins (measured 2026-10-26, Julia
     # 1.12.5, this fixture): flat rel gap = 2.8658034134118547e-16 (one ulp at this
-    # magnitude — the same value 41-03's direct-fold pin measured) → 10× measured;
+    # magnitude — the same value the tariff direct-fold pin measured) → 10× measured;
     # TOU rel gap = 0.0 (bitwise) → floor pin 1e-15. NEVER an invented constant.
     dadp_total = row_of["dadp"].total_payments
     @info "compare-tariffs fairness echo (2-bus)" dadp_total flat_echo =
@@ -1590,7 +1592,7 @@ end
     using DataFrames: eachrow, nrow
     using JuMP
 
-    # The 41-03 separability fixture's exact two-house construction (identical draw to
+    # The separability fixture's exact two-house construction (identical draw to
     # build_population's primitives) at T = 12 — `_case_a_house`'s Deferrable window
     # `[min(8,T), min(16,T)]` trips its energy-budget guard below T = 9.
     T = 12
@@ -1705,7 +1707,7 @@ end
     # congestion-calibrated head branch (smax = 0.0686 pu) — the seed SOC solve terminates
     # PRIMAL_INFEASIBLE with a certificate. Attributed by probe 2026-10-26: lifting ONLY the
     # head branch to SMAX_NO_LIMIT makes fit_baseline converge (welfare -4822.1488652716525,
-    # SITE-2 ac_status LOCALLY_SOLVED) — the thermal rating is the binding constraint, not a
+    # ac_status LOCALLY_SOLVED) — the thermal rating is the binding constraint, not a
     # solver flake. The runner RECORDS this as an honest status row with the non-certified
     # values missing; it never crashes and never drops the leg.
     fitr = row_of["fit"]

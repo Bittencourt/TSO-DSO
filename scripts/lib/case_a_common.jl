@@ -1,27 +1,27 @@
 # scripts/lib/case_a_common.jl
 #
-# Shared Phase-42 "case-a-magnitude" helpers — a plain-Julia include-able lib (NO DrWatson,
-# NO top-level TSODSO dependency): both the measurement runner (plans 42-03/42-04,
-# `scripts/case_a_magnitude.jl`) and the structural test file (`test/test_case_a_magnitude.jl`)
-# `include` this file directly.
+# Shared "case-a-magnitude" helpers — a plain-Julia include-able lib (NO DrWatson,
+# NO top-level TSODSO dependency): both the measurement runner
+# (`scripts/case_a_magnitude.jl`) and the structural test file
+# (`test/test_case_a_magnitude.jl`) `include` this file directly.
 #
-# Honesty-policy framing: the functions here make Phase 42's pre-registration STRUCTURALLY
-# enforceable rather than aspirational (42-CASE-A-PROTOCOL.md, committed BEFORE any Case A
-# run). `assert_protocol_registered` is the fail-loud gate every Case A measurement main
-# calls before building or solving anything: no protocol file, no run; an uncommitted
-# protocol, no run. `welfare_gain` is the ONE registered gain definition — the SIGN-SAFE
-# form `100·(W_DADP − W_FIT)/|W_FIT|` (protocol §1); the naive ratio `W_DADP/W_FIT` is
+# Honesty-policy framing: the functions here make the pre-registration STRUCTURALLY
+# enforceable rather than aspirational (the protocol at `PROTOCOL_PATH`, committed BEFORE
+# any Case A run). `assert_protocol_registered` is the fail-loud gate every Case A
+# measurement main calls before building or solving anything: no protocol file, no run;
+# an uncommitted protocol, no run. `welfare_gain` is the ONE registered gain definition —
+# the SIGN-SAFE form `100·(W_DADP − W_FIT)/|W_FIT|` (protocol §1); the naive ratio `W_DADP/W_FIT` is
 # banned (it sign-inverts on negative welfare — welfare is ≈ −3.78e5 at 784 houses) and NO
 # ratio method exists here. `provenance_row`/`flatten_note` stamp every CSV row so each row
 # is auditable to its measurement environment, and every row carries the `protocol_sha`
 # returned by the guard so post-hoc protocol edits are visible in every artifact.
 #
-# 42-04 addition — the device-variant rebuild (protocol §7d): `case_a_houses_variant`,
+# The device-variant rebuild (protocol §7d): `case_a_houses_variant`,
 # `assert_houses_map_aligned` and `case_a_variant_rollup` reference TSODSO ONLY through
 # `TSODSO.X`-qualified names resolved at CALL time. The include stays TSODSO-free (the
 # guard/gain test items never load TSODSO), while a CALL of the rebuild helpers requires
 # `using TSODSO` first (the runner and the rebuild test items do exactly that). The rebuild
-# law (42-RESEARCH Pitfall 5): houses are rebuilt from the SAME `_case_a_house` primitives
+# law: houses are rebuilt from the SAME `_case_a_house` primitives
 # the 784 builder uses, in `case_a_household_map` order; the builder's `pv_fraction` kwarg
 # is accepted-for-symmetry only and is NEVER used; the variant map's PV attribution is
 # recomputed from the ACTUAL device sets.
@@ -84,8 +84,7 @@ BEFORE building or solving anything). Errors — fail-loud, message names the
 "PRE-REGISTRATION VIOLATION" — when the protocol file is missing, or when it exists but is
 NOT committed (no git history ⇒ empty SHA: an uncommitted protocol is no pre-registration).
 Returns the full 40-hex protocol SHA otherwise (later plans stamp it into every CSV row, so
-any post-hoc protocol edit is visible in every artifact — the tampering mitigation
-T-42-01-1/T-42-01-2).
+any post-hoc protocol edit is visible in every artifact — the tampering mitigation).
 """
 function assert_protocol_registered(path::AbstractString = PROTOCOL_PATH)
     isfile(path) || error(

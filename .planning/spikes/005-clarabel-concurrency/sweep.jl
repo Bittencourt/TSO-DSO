@@ -79,7 +79,8 @@ verbatim, so this is byte-identical to what `run_scenario` would materialize for
 """
 function build_fixture()
     feeder = TSODSO.build_feeder(:ieee13)
-    profiles = TSODSO.generate_profiles(; seed = TSODSO.sub_seed(SEED, :profiles), T = T_HORIZON)
+    profiles =
+        TSODSO.generate_profiles(; seed = TSODSO.sub_seed(SEED, :profiles), T = T_HORIZON)
     λ₀ = TSODSO.build_price(:mem, T_HORIZON, profiles)
     aggs = TSODSO.build_population(
         :default,
@@ -103,7 +104,17 @@ function build_state(feeder, λ₀, aggs)
     mode = TSODSO.normalize_reactive_mode(TSODSO.ReactiveMode.LIVE)
     rmode = TSODSO._react_mode(mode)
     # Scenario's default pf selector — the production ADMM-capable formulation.
-    st = TSODSO._admm_build(feeder, TSODSO.ConvexBranchFlow(), aggs, T_HORIZON, λ₀, ρf, ρ_qf, mode, rmode)
+    st = TSODSO._admm_build(
+        feeder,
+        TSODSO.ConvexBranchFlow(),
+        aggs,
+        T_HORIZON,
+        λ₀,
+        ρf,
+        ρ_qf,
+        mode,
+        rmode,
+    )
     return st
 end
 
@@ -153,10 +164,9 @@ end
 # ---- bitwise comparator (never isapprox) ------------------------------------------------------
 
 # FNV-1a 64-bit over raw bytes — a sha-style attributable digest, stable within a process.
-_fnv_update(h::UInt64, bytes) =
-    foldl(bytes; init = h) do acc, b
-        (acc ⊻ b) * 0x00000100000001b3
-    end
+_fnv_update(h::UInt64, bytes) = foldl(bytes; init = h) do acc, b
+    (acc ⊻ b) * 0x00000100000001b3
+end
 
 """
 Byte digest of one solution record: pag bytes, then objective-value bits, utility bits and
@@ -172,7 +182,8 @@ function digest_record(rec)
 end
 
 biteq_pag(a, b) =
-    length(a) == length(b) && all(reinterpret(UInt8, collect(a)) .== reinterpret(UInt8, collect(b)))
+    length(a) == length(b) &&
+    all(reinterpret(UInt8, collect(a)) .== reinterpret(UInt8, collect(b)))
 
 record_equal(r1, r2) =
     biteq_pag(r1.pag, r2.pag) &&
@@ -188,8 +199,16 @@ function row!(leg, bus, metric, value, note = "")
     # One physical line per row: strip embedded newlines (solver exception text carries
     # multi-line `showerror` output) so line-based inspection of sweep.csv stays sane.
     clean(s) = replace(string(s), '\n' => " | ", '\r' => "")
-    push!(ROWS, (; leg = clean(leg), bus = clean(bus), metric = clean(metric),
-        value = clean(value), note = clean(note)))
+    push!(
+        ROWS,
+        (;
+            leg = clean(leg),
+            bus = clean(bus),
+            metric = clean(metric),
+            value = clean(value),
+            note = clean(note),
+        ),
+    )
     return nothing
 end
 
@@ -242,9 +261,10 @@ end
 # ---- main --------------------------------------------------------------------------------------
 
 function main()
-    Threads.nthreads() >= 2 ||
-        error("spike 005 must run under `julia -t N` with N ≥ 2 (got Threads.nthreads() = " *
-              "$(Threads.nthreads())); the threaded leg is meaningless otherwise")
+    Threads.nthreads() >= 2 || error(
+        "spike 005 must run under `julia -t N` with N ≥ 2 (got Threads.nthreads() = " *
+        "$(Threads.nthreads())); the threaded leg is meaningless otherwise",
+    )
 
     feeder, λ₀, aggs = build_fixture()
     st_ref = build_state(feeder, λ₀, aggs)
@@ -254,8 +274,20 @@ function main()
     println("Spike 005 — Clarabel concurrency & determinism (PAR-02 gate)")
     println("="^100)
     println("julia            : ", VERSION)
-    println("threads          : ", Threads.nthreads(), " (BLAS before pinning: ", BLAS.get_num_threads(), ")")
-    println("fixture          : IEEE-13 (ieee13), seed ", SEED, ", T=", T_HORIZON, ", ConvexBranchFlow()")
+    println(
+        "threads          : ",
+        Threads.nthreads(),
+        " (BLAS before pinning: ",
+        BLAS.get_num_threads(),
+        ")",
+    )
+    println(
+        "fixture          : IEEE-13 (ieee13), seed ",
+        SEED,
+        ", T=",
+        T_HORIZON,
+        ", ConvexBranchFlow()",
+    )
     println("aggregators      : ", length(aggs), " on load_nodes ", load_nodes)
     println("reactive mode    : LIVE (production smart default for this population)")
     println("clarabel         : ", pkgversion(Clarabel))
@@ -269,10 +301,17 @@ function main()
     st_re = build_state(feeder, λ₀, aggs)
     rec_re = run_serial_leg!(st_re, load_nodes, "serial_recheck")
     positive_ok = all(record_equal(rec_ref[j], rec_re[j]) for j in load_nodes)
-    row!("positive_control", "ALL", "serial_recheck_bitwise_equal", positive_ok ? "PASS" : "FAIL",
-        "fresh-state serial re-run vs serial_ref, bitwise on every aggregator")
-    println("POSITIVE CONTROL (serial_recheck ≡ serial_ref bitwise): ",
-        positive_ok ? "PASS" : "FAIL")
+    row!(
+        "positive_control",
+        "ALL",
+        "serial_recheck_bitwise_equal",
+        positive_ok ? "PASS" : "FAIL",
+        "fresh-state serial re-run vs serial_ref, bitwise on every aggregator",
+    )
+    println(
+        "POSITIVE CONTROL (serial_recheck ≡ serial_ref bitwise): ",
+        positive_ok ? "PASS" : "FAIL",
+    )
 
     # Leg 3: threaded @spawn leg under the production configuration.
     st_thr = build_state(feeder, λ₀, aggs)
@@ -281,20 +320,32 @@ function main()
     threaded_equal = true
     for j in load_nodes
         r1, r3 = rec_ref[j], rec_thr[j]
-        pm = (pag = biteq_pag(r1.pag, r3.pag),
+        pm = (
+            pag = biteq_pag(r1.pag, r3.pag),
             objective_value = isequal(r1.objective_value, r3.objective_value),
             utility = isequal(r1.utility, r3.utility),
-            barrier_iterations = isequal(r1.barrier_iterations, r3.barrier_iterations))
+            barrier_iterations = isequal(r1.barrier_iterations, r3.barrier_iterations),
+        )
         per_metric[j] = pm
         threaded_equal &= all(pm)
         row!("threaded_vs_serial_ref", j, "pag_bitwise_equal", pm.pag)
-        row!("threaded_vs_serial_ref", j, "objective_value_bitwise_equal", pm.objective_value)
+        row!(
+            "threaded_vs_serial_ref",
+            j,
+            "objective_value_bitwise_equal",
+            pm.objective_value,
+        )
         row!("threaded_vs_serial_ref", j, "utility_bitwise_equal", pm.utility)
         row!("threaded_vs_serial_ref", j, "barrier_iterations_equal", pm.barrier_iterations)
     end
     verdict = threaded_equal ? "BITWISE-EQUAL" : "DIFFERS"
-    row!("verdict", "ALL", "threaded_vs_serial", verdict,
-        "under julia -t $(Threads.nthreads()), BLAS=1, MOI.NumberOfThreads()=1, Clarabel $(pkgversion(Clarabel))")
+    row!(
+        "verdict",
+        "ALL",
+        "threaded_vs_serial",
+        verdict,
+        "under julia -t $(Threads.nthreads()), BLAS=1, MOI.NumberOfThreads()=1, Clarabel $(pkgversion(Clarabel))",
+    )
 
     # Leg 4: direct_model — classified outcome (failure classes are data, never a crash).
     dm_type = ""
@@ -309,9 +360,15 @@ function main()
         dm_msg = sprint(showerror, e)
         dm_ok = occursin(EXPECTED_DIRECT_MODEL_ERROR, dm_type)
     end
-    row!("direct_model", "NA", "exception_type", dm_type,
-        dm_ok ? "expected outcome: direct_model constructs but fails at first variable addition" :
-                "UNEXPECTED outcome class")
+    row!(
+        "direct_model",
+        "NA",
+        "exception_type",
+        dm_type,
+        dm_ok ?
+        "expected outcome: direct_model constructs but fails at first variable addition" :
+        "UNEXPECTED outcome class",
+    )
     row!("direct_model", "NA", "expected", EXPECTED_DIRECT_MODEL_ERROR, first(dm_msg, 160))
 
     # NEGATIVE CONTROL: perturb one aggregator's coupling price on a dedicated scratch state;
@@ -322,13 +379,18 @@ function main()
     j★ = first(load_nodes)
     sol0 = agr_solve_unit(st_neg, j★)
     rec0 = record_solution(st_neg, j★, sol0)
-    row!("cross_state_control", j★, "unperturbed_scratch_vs_serial_ref",
+    row!(
+        "cross_state_control",
+        j★,
+        "unperturbed_scratch_vs_serial_ref",
         record_equal(rec_ref[j★], rec0) ? "PASS" : "FAIL",
-        "third fresh state must also reproduce serial_ref bitwise")
-    record_equal(rec_ref[j★], rec0) ||
-        error("CROSS-STATE control failed: an unperturbed scratch solve of bus $j★ did not " *
-              "reproduce serial_ref bitwise — the fixture is not deterministic; no result here " *
-              "can be trusted")
+        "third fresh state must also reproduce serial_ref bitwise",
+    )
+    record_equal(rec_ref[j★], rec0) || error(
+        "CROSS-STATE control failed: an unperturbed scratch solve of bus $j★ did not " *
+        "reproduce serial_ref bitwise — the fixture is not deterministic; no result here " *
+        "can be trusted",
+    )
     println("CROSS-STATE CONTROL (unperturbed scratch ≡ serial_ref bitwise): PASS")
 
     λ_orig = copy(st_neg.λ[j★])
@@ -344,23 +406,39 @@ function main()
             break
         end
     end
-    row!("negative_control", j★, "byte_compare_after_perturbation",
+    row!(
+        "negative_control",
+        j★,
+        "byte_compare_after_perturbation",
         neg_seen ? "FAILED_AS_DESIGNED" : "UNEXPECTEDLY_EQUAL",
         neg_seen ? "coupling price perturbed by eps()*2^$(neg_ulp_exp) became visible" :
-                   "no perturbation up to eps()*2^20 changed the output bits")
-    println("NEGATIVE CONTROL (perturbed λ_j must FAIL the byte-compare): ",
-        neg_seen ? "FAILED_AS_DESIGNED (visible at eps()*2^$neg_ulp_exp)" : "UNEXPECTEDLY_EQUAL")
-    positive_ok || error("POSITIVE control failed: a fresh-state serial re-run did not reproduce " *
-                         "serial_ref bitwise on every aggregator — the comparator or fixture is " *
-                         "untrustworthy; refusing to report a threaded verdict")
-    neg_seen || error("NEGATIVE control failed: no coupling-price perturbation up to eps()*2^20 " *
-                      "changed the output bits — the comparator cannot detect differences; " *
-                      "refusing to report a threaded verdict")
+        "no perturbation up to eps()*2^20 changed the output bits",
+    )
+    println(
+        "NEGATIVE CONTROL (perturbed λ_j must FAIL the byte-compare): ",
+        neg_seen ? "FAILED_AS_DESIGNED (visible at eps()*2^$neg_ulp_exp)" :
+        "UNEXPECTEDLY_EQUAL",
+    )
+    positive_ok || error(
+        "POSITIVE control failed: a fresh-state serial re-run did not reproduce " *
+        "serial_ref bitwise on every aggregator — the comparator or fixture is " *
+        "untrustworthy; refusing to report a threaded verdict",
+    )
+    neg_seen || error(
+        "NEGATIVE control failed: no coupling-price perturbation up to eps()*2^20 " *
+        "changed the output bits — the comparator cannot detect differences; " *
+        "refusing to report a threaded verdict",
+    )
 
     # ---- stdout table ----
     println("-"^100)
-    println(rpad("bus", 6), rpad("digest serial_ref", 20), rpad("digest serial_recheck", 20),
-        rpad("digest threaded", 20), "threaded == serial?")
+    println(
+        rpad("bus", 6),
+        rpad("digest serial_ref", 20),
+        rpad("digest serial_recheck", 20),
+        rpad("digest threaded", 20),
+        "threaded == serial?",
+    )
     for j in load_nodes
         println(
             rpad(j, 6),
@@ -372,8 +450,15 @@ function main()
     end
     println("-"^100)
     println("positive control : ", positive_ok ? "PASS" : "FAIL")
-    println("negative control : ", neg_seen ? "FAILS-as-designed (comparator live)" : "BROKEN")
-    println("direct_model     : ", dm_type, dm_ok ? "  (expected outcome)" : "  (UNEXPECTED)")
+    println(
+        "negative control : ",
+        neg_seen ? "FAILS-as-designed (comparator live)" : "BROKEN",
+    )
+    println(
+        "direct_model     : ",
+        dm_type,
+        dm_ok ? "  (expected outcome)" : "  (UNEXPECTED)",
+    )
     println("VERDICT (threaded vs serial, production configuration): ", verdict)
     println("="^100)
 

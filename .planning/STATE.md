@@ -446,10 +446,15 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-Three open todos in `.planning/todos/pending/` (all need `/gsd-debug` or a modelling decision):
-- `2026-10-06-fit-baseline-almost-optimal-julia-1-12-7.md` -- also observed on Julia 1.11.9 (2026-12-30)
+Open todos in `.planning/todos/pending/` (updated 2026-12-31 at the v5.0 merge into main):
+- `2026-10-06-fit-baseline-almost-optimal-julia-1-12-7.md`
 - `2026-10-06-investigate-demo-seed-42-battery-complementarity.md`
-- `2026-10-07-linDistFlow-copy-vmax-bound-breaks-relaxation-under-reverse-flow.md`
+- `2026-11-02-ev-overnight-cyclic-soc-model.md`
+- `2026-11-03-actor-delta-w-in-result.md`
+- `2026-11-06-ieee8500-point-script-rerun-hardening.md`
+- `2026-11-06-v5-integration-check-backlog.md`
+
+The fit_baseline ALMOST_OPTIMAL status is also observed on Julia 1.11.9 (2026-12-30).
 
 ### Blockers/Concerns
 

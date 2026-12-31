@@ -7,11 +7,11 @@
 # accumulate -> record! -> converged? -> budget? -> dual step -> ρ adapt -> ρ_q adapt;
 # `set_rho!` order: dso first, then each AGR in `load_nodes` order).
 #
-# EXECUTOR SPLIT (Phase 39, PAR-01/PAR-03): the per-iteration statement order above is
+# EXECUTOR SPLIT: the per-iteration statement order above is
 # UNCHANGED — only the AGR step (step 1, and the certify AGR re-solves) is executor-dispatched,
 # by `_agr_solve_step!`. SERIAL (`parallel = false`, the default): the exact pre-existing
-# per-j loop, byte-identical. THREADED (`parallel = true`, opt-in via `solve_admm`; gated on
-# spike 005's documented PASS): `BLAS.set_num_threads(1)` + `MOI.NumberOfThreads() = 1` per
+# per-j loop, identical. THREADED (`parallel = true`, opt-in via `solve_admm`; gated on a
+# documented PASS): `BLAS.set_num_threads(1)` + `MOI.NumberOfThreads() = 1` per
 # AGR model at executor entry (threaded path ONLY — factory defaults untouched), ONE
 # `Threads.@spawn` task per aggregator on the task-safe solve-only grain
 # (`_react_agr_solve_only`), fetch in `load_nodes` order — NEVER completion order, matching
@@ -44,8 +44,8 @@ function _admm_build(
     mode::ReactiveMode.T,
     rmode::_ReactiveMode;
     agr_optimizer = select_optimizer(QP()),
-    objectives = nothing,   # Phase 44: Dict{Int,AbstractActorObjective} keyed by bus (legacy 1:1 path)
-    slots = nothing,        # Phase 44: SlotTable -> slot branch (ids/objectives keyed by slot id)
+    objectives = nothing,   # Dict{Int,AbstractActorObjective} keyed by bus (legacy 1:1)
+    slots = nothing,        # SlotTable -> slot branch (ids/objectives keyed by slot id)
     site_objectives = nothing,   # slot branch: per-site objective, aligned with `aggregators`
 )
     dso = build_dso_opt(
@@ -62,7 +62,7 @@ function _admm_build(
     load_nodes = dso.load_nodes                       # ascending non-root aggregator buses (slot ids on the slot branch)
 
     if slots !== nothing
-        # SLOT BRANCH (Phase 44, ACTOR-03): one AGR-OPT per slot; slot-table well-formedness
+        # SLOT BRANCH: one AGR-OPT per slot; slot-table well-formedness
         # replaces the two 1:1 guards below (which stay verbatim on the legacy branch).
         length(slots.ids) == length(aggregators) || throw(
             ArgumentError(
@@ -96,7 +96,18 @@ function _admm_build(
         # slot -> site / actor maps for the certify phase (4Q discriminator, result keys)
         dso.ctx.meta[:slot_site] = copy(slots.site)
         dso.ctx.meta[:slot_actor] = copy(slots.actor)
-        return _admm_state_init(dso, agr_by_slot, load_nodes, feeder, T, λ₀, ρf, ρ_qf, rmode, copy(slots.bus))
+        return _admm_state_init(
+            dso,
+            agr_by_slot,
+            load_nodes,
+            feeder,
+            T,
+            λ₀,
+            ρf,
+            ρ_qf,
+            rmode,
+            copy(slots.bus),
+        )
     end
 
     # 1:1 node<->aggregator coupling (multi-aggregator-per-bus is a possible generalization).
@@ -134,15 +145,36 @@ function _admm_build(
         end
     end
 
-    return _admm_state_init(dso, agr_by_bus, load_nodes, feeder, T, λ₀, ρf, ρ_qf, rmode,
-        Dict{Int, Int}(j => j for j in load_nodes))
+    return _admm_state_init(
+        dso,
+        agr_by_bus,
+        load_nodes,
+        feeder,
+        T,
+        λ₀,
+        ρf,
+        ρ_qf,
+        rmode,
+        Dict{Int, Int}(j => j for j in load_nodes),
+    )
 end
 
 """
 Allocate the iterate state (residual ledger, multipliers, targets) over `load_nodes` (bus ids
 on the legacy branch, slot ids on the slot branch). Shared by both build branches.
 """
-function _admm_state_init(dso, agr_by_bus, load_nodes, feeder, T, λ₀, ρf, ρ_qf, rmode, slot_bus)
+function _admm_state_init(
+    dso,
+    agr_by_bus,
+    load_nodes,
+    feeder,
+    T,
+    λ₀,
+    ρf,
+    ρ_qf,
+    rmode,
+    slot_bus,
+)
     N = length(feeder.buses)
     residuals = AdmmResiduals(N, T)
 
@@ -234,15 +266,15 @@ BOTH the mid-loop step in `_admm_iterate!` and the certify AGR re-solves in `_ad
 (`final = true`, `has_4q` per bus).
 
 SERIAL branch (`parallel = false`, the default): the exact pre-existing per-`j` loop — the
-byte-identical default path (golden policy).
+bit-for-bit identical default path (golden policy).
 
-THREADED branch (`parallel = true`, gated on spike 005's documented PASS — bitwise
+THREADED branch (`parallel = true`, gated on a documented PASS — bitwise
 serial-vs-threaded equality under the production configuration):
 
  1. Executor entry, ONCE per call: `BLAS.set_num_threads(1)` (process-global LBT state —
     set here, never per-task; per-task calls would themselves race; restored by
     `solve_admm`'s `finally` on every exit path) and `set_attribute(model, MOI.NumberOfThreads(), 1)` on every AGR model (Clarabel 0.11.1; threaded path ONLY —
-    the factory `QP()`/`SOCP()` defaults stay byte-identical).
+    the factory `QP()`/`SOCP()` defaults stay identical).
  2. Spawn ONE `Threads.@spawn` task per aggregator on the task-safe solve-only grain
     (`_react_agr_solve_only`): task bodies read only per-`j` / loop-invariant state and touch
     only their own AgrOpt model — NO writes to `st`/`ls` inside any task, never the barrier
@@ -265,7 +297,7 @@ function _agr_solve_step!(
 )
     load_nodes = st.load_nodes
     if !parallel
-        # ---- SERIAL executor: the exact pre-existing statement sequence (byte-identical path).
+        # ---- SERIAL executor: the exact pre-existing statement sequence (identical path).
         if final
             for j in load_nodes
                 _react_agr_solve!(rmode, st, j; final = true, has_4q = has_4q_by_bus[j])
@@ -304,11 +336,11 @@ function _agr_solve_step!(
         r = try
             fetch(futs[idx])
         catch e
-            # Reap-and-drain (WR-01): tasks idx+1..n are still in flight — wait them ALL out
+            # Reap-and-drain: tasks idx+1..n are still in flight — wait them ALL out
             # BEFORE rethrowing, so no Clarabel solve keeps running after this throw (and
             # after solve_admm's `finally` has restored BLAS threads). Drained results and
             # errors are DELIBERATELY discarded: the FIRST failure in `load_nodes` order is
-            # what surfaces — serial's first-throw attribution. Success path: byte-identical.
+            # what surfaces — serial's first-throw attribution. Success path: identical.
             for k in (idx + 1):length(futs)
                 try
                     wait(futs[k])
@@ -444,7 +476,7 @@ function _admm_iterate!(
     return nothing
 end
 
-# Slot-lambda agreement tolerance (Phase 44, WR-01). MEASURED, not picked: the observed max
+# Slot-lambda agreement tolerance. MEASURED, not picked: the observed max
 # |lambda_s - lambda_primary(bus(s))| over the shared-bus fixtures of test_actor_portfolio.jl
 # (4-bus split population and 2-bus OFF/CERTIFIED/LIVE/4Q, seeds 20260719..21, julia 1.12.5) is
 # 2.7e-15 (a few ulps of lambda ~ O(10)). 3x that is 8.1e-15; the pin is the repo's numerical-zero
@@ -579,8 +611,9 @@ function _admm_certify(
     # `slot_lambda_agree = gap <= SLOT_LAMBDA_AGREE_TOL` (a measured constant, independent of
     # the superseded `tol` keyword).
     if any(j -> st.slot_bus[j] != j, load_nodes)
-        lambda_slots =
-            Dict{Int, Vector{Float64}}(j => Float64[-λ[j][t] for t in 1:T] for j in load_nodes)
+        lambda_slots = Dict{Int, Vector{Float64}}(
+            j => Float64[-λ[j][t] for t in 1:T] for j in load_nodes
+        )
         gap = 0.0
         for j in load_nodes, t in 1:T
             gap = max(gap, abs(lambda_slots[j][t] - lambda_slots[st.slot_bus[j]][t]))

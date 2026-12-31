@@ -1,10 +1,10 @@
 # test/test_actor_objective.jl
 #
-# Seam: src/actors/{actor_objective,Portfolio,efficiency}.jl, the AgrOpt hook (plan 44-01) and the
-# solve_welfare / solve_admm `actors` wiring (plan 44-02). Every item name contains
-# "actor objective". Accumulators live in functions/`let`.
+# Seam: src/actors/{actor_objective,Portfolio,efficiency}.jl, the AgrOpt hook and the
+# solve_welfare / solve_admm `actors` wiring. Every item name contains "actor objective".
+# Accumulators live in functions/`let`.
 #
-# MEASURED TOLERANCES (plan 44-02; every band = 3x the observed max, never picked).
+# MEASURED TOLERANCES (every band = 3x the observed max, never picked).
 # Observed over seeds {20260719,20260720,20260721} (two-bus, wedge m = 5.0) and
 # {20260718,20260719,20260720} (IEEE-13 ground fixture, 2 portfolios x 5 buses, m = 0.5 on
 # portfolio 1), julia 1.12.5:
@@ -139,9 +139,8 @@ end
     @test maximum(abs.(p_m .- p_def)) > 1e-6
 end
 
-
 # ---------------------------------------------------------------------------------------------
-# Plan 44-02: solve paths
+# Solve paths
 # ---------------------------------------------------------------------------------------------
 
 @testitem "actor objective: solve_welfare default path untouched and efficiency helper" setup =
@@ -156,8 +155,14 @@ end
         λ₀ = TwoBusFixtures.two_bus_lambda0()
         opt = select_optimizer(SOCP(); tol_gap_abs = 1e-10, tol_gap_rel = 1e-10)
         solve(act) = solve_welfare(
-            feeder, ConvexBranchFlow(), aggs;
-            T = Th, λ₀ = λ₀, allow_export = true, optimizer = opt, actors = act,
+            feeder,
+            ConvexBranchFlow(),
+            aggs;
+            T = Th,
+            λ₀ = λ₀,
+            allow_export = true,
+            optimizer = opt,
+            actors = act,
         )
         c0 = solve(nothing)
         cw = solve([Portfolio(aggs[1])])               # all-WelfareObjective
@@ -190,8 +195,14 @@ end
         λ₀ = TwoBusFixtures.two_bus_lambda0()
         opt = select_optimizer(SOCP(); tol_gap_abs = 1e-10, tol_gap_rel = 1e-10)
         solve(act) = solve_welfare(
-            feeder, ConvexBranchFlow(), aggs;
-            T = Th, λ₀ = λ₀, allow_export = true, optimizer = opt, actors = act,
+            feeder,
+            ConvexBranchFlow(),
+            aggs;
+            T = Th,
+            λ₀ = λ₀,
+            allow_export = true,
+            optimizer = opt,
+            actors = act,
         )
         c0 = solve(nothing)
         cz = solve([Portfolio(aggs[1]; objective = ProfitObjective(0.0))])
@@ -229,8 +240,8 @@ end
     end
 end
 
-@testitem "actor objective: centralized wedge on IEEE-13 portfolios" setup = [IEEE13Fixtures] tags =
-    [:actors] begin
+@testitem "actor objective: centralized wedge on IEEE-13 portfolios" setup =
+    [IEEE13Fixtures] tags = [:actors] begin
     using TSODSO
     using TSODSO: SOCP
 
@@ -242,11 +253,24 @@ end
         Th = IEEE13Fixtures.T
         λ₀ = IEEE13Fixtures.mem_price_profile()
         h = length(aggs) ÷ 2
-        P(o) = [Portfolio(aggs[1:h]; objective = o, name = :a), Portfolio(aggs[(h + 1):end]; name = :b)]
+        P(o) = [
+            Portfolio(aggs[1:h]; objective = o, name = :a),
+            Portfolio(aggs[(h + 1):end]; name = :b),
+        ]
         solve(act) = solve_welfare(
-            feeder, ConvexBranchFlow(), aggs; T = Th, λ₀ = λ₀, allow_export = true, actors = act,
+            feeder,
+            ConvexBranchFlow(),
+            aggs;
+            T = Th,
+            λ₀ = λ₀,
+            allow_export = true,
+            actors = act,
         )
-        return (solve(nothing), solve(P(ProfitObjective(0.0))), solve(P(ProfitObjective(0.5))))
+        return (
+            solve(nothing),
+            solve(P(ProfitObjective(0.0))),
+            solve(P(ProfitObjective(0.5))),
+        )
     end
     c0, cz, cm = run_case()
     @test abs(cz[2] - c0[2]) <= tol_cen_pass
@@ -278,21 +302,44 @@ end
         opt = select_optimizer(SOCP(); tol_gap_abs = 1e-10, tol_gap_rel = 1e-10)
         P(o) = [Portfolio(aggs[1]; objective = o)]
         ad(act) = solve_admm(
-            feeder, ConvexBranchFlow(), aggs;
-            T = Th, λ₀ = λ₀, ρ = TwoBusFixtures.RHO_2BUS, allow_export = true, actors = act,
+            feeder,
+            ConvexBranchFlow(),
+            aggs;
+            T = Th,
+            λ₀ = λ₀,
+            ρ = TwoBusFixtures.RHO_2BUS,
+            allow_export = true,
+            actors = act,
         )
         cm = solve_welfare(
-            feeder, ConvexBranchFlow(), aggs;
-            T = Th, λ₀ = λ₀, allow_export = true, optimizer = opt, actors = P(ProfitObjective(m)),
+            feeder,
+            ConvexBranchFlow(),
+            aggs;
+            T = Th,
+            λ₀ = λ₀,
+            allow_export = true,
+            optimizer = opt,
+            actors = P(ProfitObjective(m)),
         )
-        return (; a0 = ad(nothing), aw = ad(P(WelfareObjective())), az = ad(P(ProfitObjective(0.0))),
-            am = ad(P(ProfitObjective(m))), cm, feeder, aggs, λ₀, Th)
+        return (;
+            a0 = ad(nothing),
+            aw = ad(P(WelfareObjective())),
+            az = ad(P(ProfitObjective(0.0))),
+            am = ad(P(ProfitObjective(m))),
+            cm,
+            feeder,
+            aggs,
+            λ₀,
+            Th,
+        )
     end
 
     for seed in (20260719, 20260720, 20260721)
         r = run_case(seed, 5.0)
         # default fence on the ADMM side: all-welfare actors change nothing, no `actor` key
-        @test r.aw.welfare == r.a0.welfare && r.aw.dadp == r.a0.dadp && r.aw.iters == r.a0.iters
+        @test r.aw.welfare == r.a0.welfare &&
+              r.aw.dadp == r.a0.dadp &&
+              r.aw.iters == r.a0.iters
         @test keys(r.aw) == keys(r.a0)
         # bitwise pass-through at zero wedge (== not isapprox)
         @test r.az.welfare == r.a0.welfare
@@ -305,7 +352,7 @@ end
         @test r.am.actor.social_welfare == r.am.welfare
         @test r.am.actor.actor_objective_value != r.am.welfare
         @test length(r.am.actor.profit_by_actor) == 1
-        # DEV-10 crossval: centralized vs ADMM under the same wedge
+        # Crossval: centralized vs ADMM under the same wedge
         @test abs(r.am.welfare - r.cm[2]) / abs(r.cm[2]) <= gap_w_rel
         @test maximum(abs.(vec(r.am.dadp) .- r.cm[3])) <= gap_dadp
         @test maximum(abs.((vec(r.am.dadp) .+ 5.0) .- (r.cm[3] .+ 5.0))) <= gap_dadp   # retail price
@@ -322,11 +369,20 @@ end
     Th = TwoBusFixtures.T
     λ₀ = TwoBusFixtures.two_bus_lambda0()
     admm(act) = solve_admm(
-        feeder, ConvexBranchFlow(), aggs; T = Th, λ₀ = λ₀, ρ = TwoBusFixtures.RHO_2BUS, actors = act,
+        feeder,
+        ConvexBranchFlow(),
+        aggs;
+        T = Th,
+        λ₀ = λ₀,
+        ρ = TwoBusFixtures.RHO_2BUS,
+        actors = act,
     )
-    welf(act) = solve_welfare(feeder, ConvexBranchFlow(), aggs; T = Th, λ₀ = λ₀, actors = act)
+    welf(act) =
+        solve_welfare(feeder, ConvexBranchFlow(), aggs; T = Th, λ₀ = λ₀, actors = act)
     for f in (admm, welf)
-        @test_throws ArgumentError f([Portfolio(aggs[1]; objective = ProfitObjective(fill(0.1, Th - 1)))])
+        @test_throws ArgumentError f([
+            Portfolio(aggs[1]; objective = ProfitObjective(fill(0.1, Th - 1))),
+        ])
         @test_throws ArgumentError f([Portfolio(other[1])])                    # unknown site
         @test_throws ArgumentError f([Portfolio(aggs[1]), Portfolio(aggs[1])]) # duplicate site
         @test_throws ArgumentError f(Portfolio[])                              # partition mismatch
@@ -347,17 +403,52 @@ end
         Th = IEEE13Fixtures.T
         λ₀ = IEEE13Fixtures.mem_price_profile()
         h = length(aggs) ÷ 2
-        P(o) = [Portfolio(aggs[1:h]; objective = o, name = :a), Portfolio(aggs[(h + 1):end]; name = :b)]
-        kw = (T = Th, λ₀ = λ₀, ρ = 100.0, tol = 1e-6, maxiter = 700, ε_abs = 1e-6, ε_rel = 1e-7, allow_export = true)
+        P(o) = [
+            Portfolio(aggs[1:h]; objective = o, name = :a),
+            Portfolio(aggs[(h + 1):end]; name = :b),
+        ]
+        kw = (
+            T = Th,
+            λ₀ = λ₀,
+            ρ = 100.0,
+            tol = 1e-6,
+            maxiter = 700,
+            ε_abs = 1e-6,
+            ε_rel = 1e-7,
+            allow_export = true,
+        )
         cm = solve_welfare(
-            feeder, ConvexBranchFlow(), aggs; T = Th, λ₀ = λ₀, allow_export = true,
+            feeder,
+            ConvexBranchFlow(),
+            aggs;
+            T = Th,
+            λ₀ = λ₀,
+            allow_export = true,
             actors = P(ProfitObjective(0.5)),
         )
         return (;
             a0 = solve_admm(feeder, ConvexBranchFlow(), aggs; kw...),
-            aw = solve_admm(feeder, ConvexBranchFlow(), aggs; kw..., actors = P(WelfareObjective())),
-            az = solve_admm(feeder, ConvexBranchFlow(), aggs; kw..., actors = P(ProfitObjective(0.0))),
-            am = solve_admm(feeder, ConvexBranchFlow(), aggs; kw..., actors = P(ProfitObjective(0.5))),
+            aw = solve_admm(
+                feeder,
+                ConvexBranchFlow(),
+                aggs;
+                kw...,
+                actors = P(WelfareObjective()),
+            ),
+            az = solve_admm(
+                feeder,
+                ConvexBranchFlow(),
+                aggs;
+                kw...,
+                actors = P(ProfitObjective(0.0)),
+            ),
+            am = solve_admm(
+                feeder,
+                ConvexBranchFlow(),
+                aggs;
+                kw...,
+                actors = P(ProfitObjective(0.5)),
+            ),
             cm,
         )
     end
@@ -366,7 +457,8 @@ end
     @test r.aw.welfare == r.a0.welfare && r.aw.dadp == r.a0.dadp && r.aw.iters == r.a0.iters
     @test r.az.welfare == r.a0.welfare && r.az.dadp == r.a0.dadp && r.az.iters == r.a0.iters
     @test maximum(
-        abs(r.am.agr_dispatch[b][t] - r.a0.agr_dispatch[b][t]) for b in keys(r.a0.agr_dispatch), t in 1:24
+        abs(r.am.agr_dispatch[b][t] - r.a0.agr_dispatch[b][t]) for
+        b in keys(r.a0.agr_dispatch), t in 1:24
     ) > live_net
     @test r.am.actor.social_welfare == r.am.welfare
     @test r.am.actor.actor_objective_value != r.am.welfare
@@ -383,7 +475,13 @@ end
     feeder = TwoBusFixtures.two_bus_feeder()
     aggs = TwoBusFixtures.build_two_bus_aggregators(feeder)
     act = [Portfolio(aggs[1]; objective = ProfitObjective(1.0))]
-    scen = Scenario(; name = "actor-guard", feeder = :ieee13, strategy = :centralized, seed = 7, T = 24)
+    scen = Scenario(;
+        name = "actor-guard",
+        feeder = :ieee13,
+        strategy = :centralized,
+        seed = 7,
+        T = 24,
+    )
     # valid positional arguments in every call: the MethodError can only come from the keyword
     f_fit() = fit_baseline(feeder, ConvexBranchFlow(), aggs; actors = act)
     f_mpc() = run_mpc(scen; actors = act)
@@ -392,11 +490,14 @@ end
     @test_throws MethodError f_mpc()
     @test_throws MethodError f_sto()
     # the rejection names the keyword (not an unrelated missing method)
-    msg(f) = try
-        f()
-        ""
-    catch e
-        sprint(showerror, e)
-    end
-    @test occursin("actors", msg(f_fit)) && occursin("actors", msg(f_mpc)) && occursin("actors", msg(f_sto))
+    msg(f) =
+        try
+            f()
+            ""
+        catch e
+            sprint(showerror, e)
+        end
+    @test occursin("actors", msg(f_fit)) &&
+          occursin("actors", msg(f_mpc)) &&
+          occursin("actors", msg(f_sto))
 end

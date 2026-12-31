@@ -2,15 +2,15 @@
 #
 # Seam: SlotTable / build_slot_table (src/actors/Portfolio.jl), the slot-indexed DSO-OPT
 # (`build_dso_opt(...; slots)`), the slot branch of `_admm_build` and the trailing
-# `AdmmState.slot_bus` field (plan 44-03, ACTOR-03 build-time structure). Every item name
+# `AdmmState.slot_bus` field (build-time structure). Every item name
 # contains "actor portfolio".
 #
 # ANCHOR: the slot branch forced onto a 1:1 population (each site its own actor, slot id ==
 # bus id) must equal the legacy ADMM result BITWISE (`==`, never `isapprox`) on welfare, dadp,
-# iters, every residual trace and every `agr_*` key. The 44-03 items use exact equality only;
-# the 44-05 items (several sites per bus, ACTOR-03) compare a SPLIT population (two sites at one
-# bus) with the MERGED aggregator (one site holding both device sets and the summed Pdc) and
-# need tolerances, which are MEASURED (julia 1.12.5, seeds 20260719..21, ADMM run at
+# iters, every residual trace and every `agr_*` key. The 1:1 items use exact equality only;
+# the several-sites-per-bus items compare a SPLIT population (two sites at one bus) with the
+# MERGED aggregator (one site holding both device sets and the summed Pdc) and need
+# tolerances, which are MEASURED (julia 1.12.5, seeds 20260719..21, ADMM run at
 # eps_abs = 1e-7, eps_rel = 1e-8, rho = 5; pinned at 3x the observed max):
 #
 #   quantity                                          observed max   pinned
@@ -53,7 +53,32 @@
     const TOL_2BUS_MU = 1.53e-6
     const TOL_FLOOR = 1e-12
 
-    temp() = Float64[19, 18, 17, 16, 16, 17, 19, 21, 23, 26, 28, 30, 31, 32, 32, 31, 29, 27, 25, 23, 22, 21, 20, 19]
+    temp() = Float64[
+        19,
+        18,
+        17,
+        16,
+        16,
+        17,
+        19,
+        21,
+        23,
+        26,
+        28,
+        30,
+        31,
+        32,
+        32,
+        31,
+        29,
+        27,
+        25,
+        23,
+        22,
+        21,
+        20,
+        19,
+    ]
     function feeder2()
         return Feeder(
             [Bus(1, 0.95, 1.05, true), Bus(2, 0.95, 1.05, false)],
@@ -63,10 +88,17 @@
     end
     function feeder4(r = 0.05)
         return Feeder(
-            [Bus(1, 0.95, 1.05, true), Bus(2, 0.95, 1.05, false),
-                Bus(3, 0.95, 1.05, false), Bus(4, 0.95, 1.05, false)],
-            [Branch(1, 2, r, r, SMAX_NO_LIMIT), Branch(2, 3, r, r, SMAX_NO_LIMIT),
-                Branch(3, 4, r, r, SMAX_NO_LIMIT)],
+            [
+                Bus(1, 0.95, 1.05, true),
+                Bus(2, 0.95, 1.05, false),
+                Bus(3, 0.95, 1.05, false),
+                Bus(4, 0.95, 1.05, false),
+            ],
+            [
+                Branch(1, 2, r, r, SMAX_NO_LIMIT),
+                Branch(2, 3, r, r, SMAX_NO_LIMIT),
+                Branch(3, 4, r, r, SMAX_NO_LIMIT),
+            ],
             1,
         )
     end
@@ -76,23 +108,39 @@
         Pdc = Float64[ls * d for d in prof.demand]
         devs = AbstractDevice[]
         if flex
-            push!(devs, Thermostatic(bus, 0.2, 0.05, 15.0, 30.0, 22.0, 0.0, 1.0, 0.5, temp()))
+            push!(
+                devs,
+                Thermostatic(bus, 0.2, 0.05, 15.0, 30.0, 22.0, 0.0, 1.0, 0.5, temp()),
+            )
             push!(devs, Deferrable(bus, 8, 16, 1.0, 0.5, 0.5))
         end
         push!(devs, PVBattery(bus, 0.95, 1.0, 0.05, 0.0, 0.1, 0.05, 3.8, 6.2, 8.9, Ppv))
-        q4 && push!(devs, FourQuadBESS(bus, 0.95, 1.0, 0.01, 0.01, 0.015, 0.0, 0.1, 0.05, 3.8, 6.2, 8.9))
+        q4 && push!(
+            devs,
+            FourQuadBESS(bus, 0.95, 1.0, 0.01, 0.01, 0.015, 0.0, 0.1, 0.05, 3.8, 6.2, 8.9),
+        )
         return Aggregator(bus, 0.90, devs, Pdc)
     end
     merge_sites(a, b) = Aggregator(a.bus, a.φ, vcat(a.devices, b.devices), a.Pdc .+ b.Pdc)
     lambda0() = fill(LAMBDA0, T)
     cent_opt() = select_optimizer(SOCP(); tol_gap_abs = 1e-10, tol_gap_rel = 1e-10)
     admm_kw(; ρ = 5.0, maxiter = 800) = (
-        T = T, λ₀ = lambda0(), ρ = ρ, allow_export = true, maxiter = maxiter,
-        ε_abs = 1e-7, ε_rel = 1e-8,
+        T = T,
+        λ₀ = lambda0(),
+        ρ = ρ,
+        allow_export = true,
+        maxiter = maxiter,
+        ε_abs = 1e-7,
+        ε_rel = 1e-8,
     )
     function central(f, aggs, buses)
         ctx, obj, _ = solve_welfare(
-            f, ConvexBranchFlow(), aggs; T = T, λ₀ = lambda0(), allow_export = true,
+            f,
+            ConvexBranchFlow(),
+            aggs;
+            T = T,
+            λ₀ = lambda0(),
+            allow_export = true,
             optimizer = cent_opt(),
         )
         d = reduce(vcat, (extract_dlmp(ctx; bus = b, T = T)' for b in buses))
@@ -124,7 +172,14 @@
         f = feeder4()
         kw = admm_kw()
         sites = [p.s2, p.s3a, p.s3b, p.s4]
-        rs = solve_admm(f, ConvexBranchFlow(), sites; kw..., actors = portfolios4(p), parallel = parallel)
+        rs = solve_admm(
+            f,
+            ConvexBranchFlow(),
+            sites;
+            kw...,
+            actors = portfolios4(p),
+            parallel = parallel,
+        )
         return (; p, f, kw, sites, rs)
     end
     function run4_full(seed)
@@ -138,11 +193,17 @@
     function run2(seed, kind)
         p = pop2(seed, kind)
         f = feeder2()
-        mode = kind == :off ? ReactiveMode.OFF : kind == :cert ? ReactiveMode.CERTIFIED : ReactiveMode.LIVE
+        mode =
+            kind == :off ? ReactiveMode.OFF :
+            kind == :cert ? ReactiveMode.CERTIFIED : ReactiveMode.LIVE
         kw = admm_kw()
         rm = solve_admm(f, ConvexBranchFlow(), [p.m]; kw..., reactive_consensus = mode)
         rs = solve_admm(
-            f, ConvexBranchFlow(), [p.a1, p.a2]; kw..., reactive_consensus = mode,
+            f,
+            ConvexBranchFlow(),
+            [p.a1, p.a2];
+            kw...,
+            reactive_consensus = mode,
             actors = [Portfolio(p.a1), Portfolio(p.a2)],
         )
         return (; rm, rs, mode)
@@ -177,7 +238,10 @@ end
 
     # deterministic across repeated calls
     let a = build_slot_table([2, 3, 2, 2], [2, 1, 1, 2], 3)
-        @test a.ids == st3.ids && a.bus == st3.bus && a.actor == st3.actor && a.site == st3.site
+        @test a.ids == st3.ids &&
+              a.bus == st3.bus &&
+              a.actor == st3.actor &&
+              a.site == st3.site
     end
 
     # malformed inputs
@@ -310,7 +374,8 @@ end
 @testitem "actor portfolio: AdmmState 18-arg constructor and slot_bus meta only on the slot branch" setup =
     [TwoBusFixtures] tags = [:actors, :admm] begin
     using TSODSO
-    using TSODSO: AdmmState, build_slot_table, _admm_build, _react_mode, normalize_reactive_mode
+    using TSODSO:
+        AdmmState, build_slot_table, _admm_build, _react_mode, normalize_reactive_mode
 
     feeder = TwoBusFixtures.two_bus_feeder()
     aggs = TwoBusFixtures.build_two_bus_aggregators_no_flex(feeder)
@@ -321,7 +386,18 @@ end
     rmode = _react_mode(mode)
 
     function build(slots)
-        return _admm_build(feeder, ConvexBranchFlow(), aggs, Th, λ₀, ρ, ρ, mode, rmode; slots = slots)
+        return _admm_build(
+            feeder,
+            ConvexBranchFlow(),
+            aggs,
+            Th,
+            λ₀,
+            ρ,
+            ρ,
+            mode,
+            rmode;
+            slots = slots,
+        )
     end
     N = length(feeder.buses)
     slots = build_slot_table([a.bus for a in aggs], collect(1:length(aggs)), N)
@@ -359,13 +435,26 @@ end
         feeder, λ₀, aggs = TSODSO._materialize(s)
         pf = TSODSO.build_powerflow(s)
         kw = (
-            T = s.T, λ₀ = λ₀, ρ = st.ρ, maxiter = st.maxiter, ε_abs = st.ε_abs,
-            ε_rel = st.ε_rel, τ = st.τ_ratio, μ = st.μ, allow_export = s.allow_export,
+            T = s.T,
+            λ₀ = λ₀,
+            ρ = st.ρ,
+            maxiter = st.maxiter,
+            ε_abs = st.ε_abs,
+            ε_rel = st.ε_rel,
+            τ = st.τ_ratio,
+            μ = st.μ,
+            allow_export = s.allow_export,
         )
         acts = [Portfolio(a; name = Symbol("site", i)) for (i, a) in enumerate(aggs)]
         ser = solve_admm(feeder, pf, aggs; kw..., actors = acts, _force_slot_path = true)
         par = solve_admm(
-            feeder, pf, aggs; kw..., actors = acts, _force_slot_path = true, parallel = true,
+            feeder,
+            pf,
+            aggs;
+            kw...,
+            actors = acts,
+            _force_slot_path = true,
+            parallel = true,
         )
         return (; ser, par)
     end
@@ -406,7 +495,12 @@ end
         legacy = solve_admm(feeder, ConvexBranchFlow(), aggs; kw...)
         acts = [Portfolio(a; name = Symbol("site", i)) for (i, a) in enumerate(aggs)]
         slot = solve_admm(
-            feeder, ConvexBranchFlow(), aggs; kw..., actors = acts, _force_slot_path = true,
+            feeder,
+            ConvexBranchFlow(),
+            aggs;
+            kw...,
+            actors = acts,
+            _force_slot_path = true,
         )
         return (; legacy, slot)
     end
@@ -421,7 +515,7 @@ end
     @test r.slot.residuals.primal_trace == r.legacy.residuals.primal_trace
 end
 
-# ---- 44-05: several sites / actors at ONE bus (ACTOR-03) -------------------------------------------
+# ---- several sites / actors at ONE bus -------------------------------------------------------------
 
 @testitem "actor portfolio: split-bus centralized equals merged aggregator" setup =
     [PortfolioFixtures] tags = [:actors] begin
@@ -497,7 +591,8 @@ end
     @test rs.actor.retail_wedge[1] == fill(m, T)
     @test rs.actor.retail_wedge[2] === nothing
     @test rs.actor.social_welfare == rs.welfare
-    @test abs(rs.actor.actor_objective_value - (rs.welfare - profitA)) <= PortfolioFixtures.TOL_FLOOR
+    @test abs(rs.actor.actor_objective_value - (rs.welfare - profitA)) <=
+          PortfolioFixtures.TOL_FLOOR
 
     # the wedge on the portfolio that owns the EXTRA slot (B: slots 4 and 5)
     p = r.p
@@ -565,7 +660,15 @@ end
     rmode = _react_mode(mode)
     function build(aggs, slots)
         return _admm_build(
-            f, ConvexBranchFlow(), aggs, T, PortfolioFixtures.lambda0(), 5.0, 5.0, mode, rmode;
+            f,
+            ConvexBranchFlow(),
+            aggs,
+            T,
+            PortfolioFixtures.lambda0(),
+            5.0,
+            5.0,
+            mode,
+            rmode;
             slots = slots,
         )
     end
@@ -615,11 +718,21 @@ end
     f = PortfolioFixtures.feeder2()
     kw = PortfolioFixtures.admm_kw()
     r = solve_admm(
-        f, ConvexBranchFlow(), [p.a1, p.a2]; kw..., actors = [Portfolio(p.a1), Portfolio(p.a2)],
+        f,
+        ConvexBranchFlow(),
+        [p.a1, p.a2];
+        kw...,
+        actors = [Portfolio(p.a1), Portfolio(p.a2)],
     )
     @test r.status === :converged
     # one portfolio owning both sites at the bus is also routed to the slot branch
-    r1 = solve_admm(f, ConvexBranchFlow(), [p.a1, p.a2]; kw..., actors = [Portfolio(p.a1, p.a2)])
+    r1 = solve_admm(
+        f,
+        ConvexBranchFlow(),
+        [p.a1, p.a2];
+        kw...,
+        actors = [Portfolio(p.a1, p.a2)],
+    )
     @test r1.status === :converged
     @test r1.slot_actor == Dict(2 => 1, 3 => 1)
     # legacy path (no actors): the verbatim legacy guard

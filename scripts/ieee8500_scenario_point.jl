@@ -192,9 +192,8 @@ function parse_options(args)
     )
     T = _parse_flag(Int, args, "--T", "10")
     if feeder in FEEDERS_8500
-        T >= T_MIN_8500 || throw(
-            ArgumentError("--T must be >= $T_MIN_8500 on $(feeder_str) (got $T)"),
-        )
+        T >= T_MIN_8500 ||
+            throw(ArgumentError("--T must be >= $T_MIN_8500 on $(feeder_str) (got $T)"))
     else
         T >= 1 || throw(ArgumentError("--T must be >= 1 (got $T)"))
     end
@@ -216,7 +215,11 @@ function parse_options(args)
     results_dir = parse_kv_flag(
         args,
         "--results-dir",
-        get(ENV, "TSODSO_IEEE8500_RESULTS_DIR", projectdir("results", "ieee8500_benchmark")),
+        get(
+            ENV,
+            "TSODSO_IEEE8500_RESULTS_DIR",
+            projectdir("results", "ieee8500_benchmark"),
+        ),
     )
     isempty(results_dir) && throw(ArgumentError("--results-dir must not be empty"))
     return (;
@@ -242,7 +245,9 @@ end
 
 # ---------------------------------------------------------------------------- memory readers
 
-"""`kb_to_gib(kb)`: binary GiB from a kB (KiB) counter, `kb / 1024^2`."""
+"""
+`kb_to_gib(kb)`: binary GiB from a kB (KiB) counter, `kb / 1024^2`.
+"""
 kb_to_gib(kb) = kb / 1024^2
 
 """
@@ -270,7 +275,9 @@ function meminfo_kb(key::String, path::AbstractString = "/proc/meminfo")
     return -1
 end
 
-"""`mem_available_kb(path = "/proc/meminfo")`: MemAvailable in kB (-1 when absent)."""
+"""
+`mem_available_kb(path = "/proc/meminfo")`: MemAvailable in kB (-1 when absent).
+"""
 mem_available_kb(path::AbstractString = "/proc/meminfo") = meminfo_kb("MemAvailable", path)
 
 """
@@ -298,7 +305,9 @@ function parse_gap_ratio(msg)
     return v === nothing ? NaN : v
 end
 
-"""Free text for the `note` column: no newline (one CSV record per row)."""
+"""
+Free text for the `note` column: no newline (one CSV record per row).
+"""
 one_line(s) = replace(string(s), r"[\r\n]+" => " ")
 
 # ---------------------------------------------------------------------------- row schema
@@ -369,7 +378,9 @@ final row of the same key. A `crashed:<TypeName>` row (a non-solver exception, s
 """
 const TRANSIENT_STATUSES = ("started", "preflight_refused")
 
-"""`is_transient_status(status)`: true for a status in `TRANSIENT_STATUSES` or `crashed:*`."""
+"""
+`is_transient_status(status)`: true for a status in `TRANSIENT_STATUSES` or `crashed:*`.
+"""
 is_transient_status(status) =
     (st = string(status); st in TRANSIENT_STATUSES || startswith(st, "crashed:"))
 
@@ -417,7 +428,9 @@ function upsert_rows!(csv_path::AbstractString, rows)
         # re-inferred as a number and rewritten without its leading zero.
         old = CSV.read(csv_path, DataFrame; types = TEXT_COLUMN_TYPES, validate = false)
         okeys = [_key(r) for r in eachrow(old)]
-        otrans = [hasproperty(r, :status) && is_transient_status(r.status) for r in eachrow(old)]
+        otrans = [
+            hasproperty(r, :status) && is_transient_status(r.status) for r in eachrow(old)
+        ]
         keep = trues(nrow(old))
         for nr in eachrow(new)
             k = _key(nr)
@@ -463,8 +476,7 @@ end
 
 Write `df` to a temporary file in the SAME directory as `csv_path`, then rename it over
 `csv_path`. A rename within one filesystem is atomic (POSIX `rename(2)`), so a kill or crash
-mid-write leaves either the old table or the new one, never a truncated file. `Base.mv(...;
-force = true)` is not used, because it deletes the target before renaming. There is no lock:
+mid-write leaves either the old table or the new one, never a truncated file. `Base.mv(...; force = true)` is not used, because it deletes the target before renaming. There is no lock:
 concurrent writers can still lose each other's update, so measured runs stay one at a time.
 """
 function write_table_atomic(csv_path::AbstractString, df)
@@ -516,19 +528,19 @@ _fmt(x; digits = 3) = string(round(x; digits = digits))
 The T = 24 go/no-go row (`row_kind = "recorded_no_go"`, `status = "memory_infeasible"`) for the
 headline point (feeder ieee8500, density 0.1, ADMM only), computed ONLY from the committed rows:
 
-- `vmhwm_kb`: the largest `VmHWM_kB` over the `memory_attribution.csv` rows with fixture
-  ieee8500, density 0.1, T 24 (the in-process high-water mark of the earlier attribution run);
-- `p35_maxrss_kb`: `peak_rss_kb` of the `point_resources.csv` row `p35-head-d0.1-T24` (the
-  wrapper's /usr/bin/time MaxRSS of the earlier completed head run);
-- `anchor_delta_gib`, `anchor_iters`, `gap_ratio`: the attribution row (stage 1,
-  `anchor_after`), the ratio parsed from its message;
-- `b1_gib`: a MEASURED lower bound, binary GiB of the larger observed peak;
-- `b2_gib_estimate`: an ESTIMATE, `b1_gib` plus the earlyoom SIGTERM fraction of the host's total
-  memory: the MemAvailable-equivalent needed to stay above the host's earlyoom floor at the peak
-  without leaning on swap. It depends on the earlyoom configuration and is not a bound. The total
-  is `host_total_kb` when given, else the `free -m` total in
-  `runs/$(NOGO_HOST_EVIDENCE_LABEL).free_before` beside `resources_csv` (the measurement host's
-  evidence); the machine running the derivation is never read.
+  - `vmhwm_kb`: the largest `VmHWM_kB` over the `memory_attribution.csv` rows with fixture
+    ieee8500, density 0.1, T 24 (the in-process high-water mark of the earlier attribution run);
+  - `p35_maxrss_kb`: `peak_rss_kb` of the `point_resources.csv` row `p35-head-d0.1-T24` (the
+    wrapper's /usr/bin/time MaxRSS of the earlier completed head run);
+  - `anchor_delta_gib`, `anchor_iters`, `gap_ratio`: the attribution row (stage 1,
+    `anchor_after`), the ratio parsed from its message;
+  - `b1_gib`: a MEASURED lower bound, binary GiB of the larger observed peak;
+  - `b2_gib_estimate`: an ESTIMATE, `b1_gib` plus the earlyoom SIGTERM fraction of the host's total
+    memory: the MemAvailable-equivalent needed to stay above the host's earlyoom floor at the peak
+    without leaning on swap. It depends on the earlyoom configuration and is not a bound. The total
+    is `host_total_kb` when given, else the `free -m` total in
+    `runs/$(NOGO_HOST_EVIDENCE_LABEL).free_before` beside `resources_csv` (the measurement host's
+    evidence); the machine running the derivation is never read.
 
 The verdict compares the LARGER measured peak (B1) with `threshold_gib`: GO needs the point's
 peak below the threshold, so one observation at or above it is enough for NO-GO. It throws
@@ -544,9 +556,7 @@ function derive_nogo_row(;
     att = CSV.read(attribution_csv, DataFrame)
     pts = filter(
         r ->
-            string(r.fixture) == NOGO_FIXTURE &&
-                r.density == NOGO_DENSITY &&
-                r.T == NOGO_T,
+            string(r.fixture) == NOGO_FIXTURE && r.density == NOGO_DENSITY && r.T == NOGO_T,
         att,
     )
     nrow(pts) > 0 || throw(
@@ -555,12 +565,15 @@ function derive_nogo_row(;
         ),
     )
     hwm = collect(skipmissing(pts.VmHWM_kB))
-    isempty(hwm) && throw(ArgumentError("derive_nogo_row: no VmHWM_kB values in the T = 24 rows"))
+    isempty(hwm) &&
+        throw(ArgumentError("derive_nogo_row: no VmHWM_kB values in the T = 24 rows"))
     vmhwm_kb = Int(maximum(hwm))
 
     anchors = filter(r -> r.stage == 1 && string(r.name) == "anchor_after", pts)
     nrow(anchors) == 1 || throw(
-        ArgumentError("derive_nogo_row: expected one (stage 1, anchor_after) row, got $(nrow(anchors))"),
+        ArgumentError(
+            "derive_nogo_row: expected one (stage 1, anchor_after) row, got $(nrow(anchors))",
+        ),
     )
     anc = anchors[1, :]
     anchor_delta_gib = Float64(anc.anchor_delta_gib)
@@ -571,7 +584,9 @@ function derive_nogo_row(;
     res = CSV.read(resources_csv, DataFrame)
     head = filter(r -> string(r.run_label) == NOGO_HEAD_LABEL, res)
     nrow(head) == 1 || throw(
-        ArgumentError("derive_nogo_row: expected one $(NOGO_HEAD_LABEL) row in $resources_csv"),
+        ArgumentError(
+            "derive_nogo_row: expected one $(NOGO_HEAD_LABEL) row in $resources_csv",
+        ),
     )
     p35_kb = Int(head.peak_rss_kb[1])
     p35_rc = Int(head.rc[1])
@@ -588,7 +603,8 @@ function derive_nogo_row(;
     b1 = kb_to_gib(peak_kb)
     host_src, total_kb = if host_total_kb === nothing
         ev = joinpath("runs", NOGO_HOST_EVIDENCE_LABEL * ".free_before")
-        "free -m total in $(ev)", free_total_kb(joinpath(dirname(abspath(resources_csv)), ev))
+        "free -m total in $(ev)",
+        free_total_kb(joinpath(dirname(abspath(resources_csv)), ev))
     else
         "host_total_kb argument", Int(host_total_kb)
     end
@@ -618,11 +634,12 @@ function derive_nogo_row(;
     head_txt = if head_done
         "$(NOGO_HEAD_LABEL) ended with rc 0 after launching with MemAvailable $(p35_avail_mib) MiB " *
         "= $(_fmt(avail_gib)) GiB (point_resources.csv mem_avail_before_mb), " *
-        (avail_gib < b1 ?
-         "below B1, so it used memory beyond what was available at launch (MemAvailable already " *
-         "counts reclaimable page cache; the rest came from swap-out or from memory other " *
-         "processes released, which the wrapper did not measure)" :
-         "at or above B1")
+        (
+            avail_gib < b1 ?
+            "below B1, so it used memory beyond what was available at launch (MemAvailable already " *
+            "counts reclaimable page cache; the rest came from swap-out or from memory other " *
+            "processes released, which the wrapper did not measure)" : "at or above B1"
+        )
     else
         "$(NOGO_HEAD_LABEL) ended with rc $(p35_rc), so no completed run is claimed from it"
     end
@@ -688,7 +705,9 @@ function derive_nogo_row(;
     )
 end
 
-"""`git_head()`: short git HEAD of the project, `missing` when git is unavailable."""
+"""
+`git_head()`: short git HEAD of the project, `missing` when git is unavailable.
+"""
 function git_head()
     return try
         readchomp(`git -C $(projectdir()) rev-parse --short HEAD`)
@@ -725,10 +744,10 @@ end
 Run the ADMM `Scenario` `s` phase by phase, in the order of `TSODSO.run(::ADMM, s)` plus
 `solve_admm` (same calls, same arguments), each phase timed with `@elapsed`:
 
-1. materialize: `_materialize(s)`, `build_powerflow(s)`, the reactive-mode resolution;
-2. build: `_admm_build` (the DSO model and one AgrOpt model per aggregator);
-3. solve: `_admm_iterate!` with the strategy's knobs and the wall-clock cap `time_limit_s`;
-4. certify: `_admm_certify` (skipped on a budget exit or without consensus, as solve_admm does).
+ 1. materialize: `_materialize(s)`, `build_powerflow(s)`, the reactive-mode resolution;
+ 2. build: `_admm_build` (the DSO model and one AgrOpt model per aggregator);
+ 3. solve: `_admm_iterate!` with the strategy's knobs and the wall-clock cap `time_limit_s`;
+ 4. certify: `_admm_certify` (skipped on a budget exit or without consensus, as solve_admm does).
 
 No explicit garbage-collection call runs between phases. With `sample_mem`, VmHWM (kB) is read after every phase.
 
@@ -766,7 +785,9 @@ function scenario_admm_phases(
     certify_fn = TSODSO._admm_certify,
 )
     A = s.strategy
-    A isa ADMM || throw(ArgumentError("scenario_admm_phases: needs an ADMM strategy, got $(typeof(A))"))
+    A isa ADMM || throw(
+        ArgumentError("scenario_admm_phases: needs an ADMM strategy, got $(typeof(A))"),
+    )
     hwm() = sample_mem ? proc_status_kb("VmHWM") : missing
     hwm_by_phase = Pair{Symbol, Any}[]
     t = Dict{Symbol, Float64}()
@@ -790,7 +811,8 @@ function scenario_admm_phases(
             feeder, λ₀, aggs = TSODSO._materialize(s)
             pf = TSODSO.build_powerflow(s)
             TSODSO._check_admm_pair!(:solve_admm, feeder, pf)
-            mode = TSODSO.normalize_reactive_mode(TSODSO._default_reactive_consensus(aggs))
+            mode =
+                TSODSO.normalize_reactive_mode(TSODSO._default_reactive_consensus(aggs))
             rmode = TSODSO._react_mode(mode)
         end
         tc[:materialize] = (cns() - c0) / 1e9
@@ -918,7 +940,8 @@ function scenario_admm_phases(
             # fields. The caller writes the row and then still ends with an OutOfMemoryError.
             status = "memory_infeasible_inprocess"
             iters = have_st ? Int(st.residuals.iters) : -1
-            sampled = isempty(hwm_by_phase) ? "none" : join(string.(first.(hwm_by_phase)), ",")
+            sampled =
+                isempty(hwm_by_phase) ? "none" : join(string.(first.(hwm_by_phase)), ",")
             message =
                 "OutOfMemoryError during phase $(phase); VmHWM sampled after: $(sampled)" *
                 (have_st ? "; $(iters) ADMM iterations completed" : "")
@@ -982,7 +1005,9 @@ function scenario_admm_phases(
     )
 end
 
-"""The population selector the measured run uses on `feeder`."""
+"""
+The population selector the measured run uses on `feeder`.
+"""
 population_for(feeder::Symbol) = feeder in FEEDERS_8500 ? :default_10pct : :default
 
 """
@@ -1161,7 +1186,8 @@ function run_measured_point(
         iters = ph.iters,
         gap_ratio = ph.gap_ratio,
         vmhwm_kb = ph.vmhwm_kb,
-        vmhwm_gib = ismissing(ph.vmhwm_kb) || ph.vmhwm_kb < 0 ? missing : kb_to_gib(ph.vmhwm_kb),
+        vmhwm_gib = ismissing(ph.vmhwm_kb) || ph.vmhwm_kb < 0 ? missing :
+                    kb_to_gib(ph.vmhwm_kb),
         maxrss_gib = kb_to_gib(ph.maxrss_kb),
         mem_avail_before_kb = avail_kb,
         note = "$(cap_txt); Sys.maxrss $(ph.maxrss_kb) kB; VmHWM kB after each phase: " *

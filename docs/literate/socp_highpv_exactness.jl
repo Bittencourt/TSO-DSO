@@ -1,6 +1,6 @@
 # # SOCP exactness in the high-PV regime, with and without optimal Q
 #
-# Phase 43 (DEV-09) re-measures the SOC branch-flow exactness on the certified 3-bus high-PV
+# This page re-measures the SOC branch-flow exactness on the certified 3-bus high-PV
 # stress substrate (`high_pv_feeder`, copied verbatim, never re-tuned) now that a PV inverter
 # can dispatch reactive power. The measurement is produced by
 # `scripts/socp_highpv_remeasure.jl` and committed to `results/socp_highpv/highpv_exactness.csv`;

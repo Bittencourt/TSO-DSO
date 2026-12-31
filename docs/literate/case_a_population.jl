@@ -245,9 +245,9 @@ cell(s) = isempty(s) ? "-" : s
 agreement_rows = read_case_a_csv(
     joinpath(pkgdir(TSODSO), "results", "case_a_population", "agreement.csv"),
 )
-# Provenance-keyed selection (review WR-03): upsert rows are keyed on
-# (julia_version, seed, t_horizon, agr_tol) and re-runs never drop others, so the CSV
-# grows by design — a `--seed 43` re-measure or a different horizon must not break
+# Provenance-keyed selection: upsert rows are keyed on (julia_version, seed, t_horizon,
+# agr_tol) and re-runs never drop others, so the CSV grows by design — a `--seed 43`
+# re-measure or a different horizon must not break
 # this build. This page cites the WINNING LADDER RUNG's row explicitly: the POP-04
 # ladder (default → gap_1e-10 → gap_1e-12 → gapfeas_1e-12, stop-on-first-certified)
 # certified the full-population ADMM point at `agr_tol = gap_1e-10`, and the band was
@@ -301,7 +301,7 @@ agreement = only(
 # gap_1e-12 → gapfeas_1e-12, stop-on-first-certified, hard stop) tightened the AGR
 # SOLVER's convergence precision through `solve_admm`'s `agr_optimizer` seam — and the
 # FIRST rung (`gap_1e-10`) certified the point at the same 80 iterations. Every gate
-# (the battery band, tau_batt, the exactness gate) is byte-identical throughout. The
+# (the battery band, tau_batt, the exactness gate) is identical throughout. The
 # tolerance is MEASURED from the certified pair: the engines' welfare differs by
 # `welfare_rel_delta = 6.217147850629488e-8` and prices by at most
 # `price_max_abs_delta = price_max_rel_delta = 0.17819846607479023`; the pinned test

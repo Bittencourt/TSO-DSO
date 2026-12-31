@@ -1,6 +1,6 @@
 # scripts/case_a_agreement.jl
 #
-# POP-04 (Phase 40): the centralized-vs-ADMM AGREEMENT MEASUREMENT on the FULL 784-house
+# The centralized-vs-ADMM AGREEMENT MEASUREMENT on the FULL 784-house
 # `:case_a_784` population at the thesis Case A point — MEASUREMENT FIRST (gate-then-golden):
 # this script runs BOTH engines on the SAME 10-aggregator roll-up, records the OBSERVED
 # welfare and price deltas in `results/case_a_population/agreement.csv`, and derives the
@@ -32,7 +32,7 @@
 #       `assert_socp_exact!` tolerance, no battery `τ`, no `rtol_exact`/`atol_exact` is
 #       touched by this script — tightening the SOLVER's own convergence precision in answer
 #       to a gate refusal is the established precedent (test/test_admm.jl:42-50 and the
-#       `stochastic_welfare.jl` tol-gap note; research Pitfall 4: a first full-scale refusal
+#       `stochastic_welfare.jl` tol-gap note: a first full-scale refusal
 #       is a solver-precision artifact, not model inexactness). If the tightened leg is ALSO
 #       refused, the refusal is RECORDED (missing welfare/deltas + the certificate kind in
 #       the row) per the honesty policy — a refusal at full scale is a measured finding and
@@ -96,16 +96,16 @@ const AGREEMENT_CSV = joinpath(OUT_DIR, "agreement.csv")
 #
 # The battery-complementarity certificate at the final consolidation refuses the converged
 # 784-house ADMM point on certificate noise (product 0.04% over the ~1e-12 relative band at
-# the per-house-divided battery scale — 40-02/40-03 summaries, agreement.csv). The repo's
-# sanctioned answer is tightening the SOLVER's convergence precision, NEVER a gate (Pitfall
-# 4 precedent; the centralized leg of this phase was resolved exactly that way). This Dict
-# is the ENTIRE permitted ladder; the rungs tighten Clarabel's OWN convergence tolerances
-# (asking the interior-point method for a MORE exact point) — the battery certificate band,
-# tau_batt, the exactness gate and every default stay byte-identical.
+# the per-house-divided battery scale — see agreement.csv). The repo's sanctioned answer is
+# tightening the SOLVER's convergence precision, NEVER a gate (the centralized leg was
+# resolved exactly that way). This Dict is the ENTIRE permitted ladder; the rungs tighten
+# Clarabel's OWN convergence tolerances (asking the interior-point method for a MORE exact
+# point) — the battery certificate band, tau_batt, the exactness gate and every default
+# stay identical.
 #
 # | step | rung name     | Clarabel attrs on the AGR factory                   | rationale |
 # |------|---------------|-----------------------------------------------------|-----------|
-# | 0    | default       | none (byte-identical factory)                       | regression: must reproduce the committed row exactly; migrates the legacy row to the new rung key |
+# | 0    | default       | none (identical factory)                            | regression: must reproduce the committed row exactly; migrates the legacy row to the new rung key |
 # | 1    | gap_1e-10     | tol_gap_abs = 1e-10, tol_gap_rel = 1e-10            | the repo's sanctioned tightening (centralized-leg precedent); likely clears a 0.04%-over-band noise product |
 # | 2    | gap_1e-12     | tol_gap_abs = 1e-12, tol_gap_rel = 1e-12            | deepest meaningful gap tightening; tried ONLY if step 1 refused |
 # | 3    | gapfeas_1e-12 | rung 2 + tol_feas_abs/rel = 1e-12                   | LAST resort — WARNING (measured, test_ieee123_admm.jl:51): "1e-10 with tol_feas tightened FAILED in a prior measurement"; tried ONLY if step 2 refused |
@@ -247,8 +247,8 @@ end
 Run the ADMM leg with executor defaults (ρ = `ADMM().ρ`, the strategy's own default — a
 REQUIRED kwarg; maxiter/tolerances untouched) at the PRE-PLANNED solver-precision rung
 `agr_rung` (a key of `AGR_TOL_RUNGS` above). The `default` rung calls `solve_admm` exactly
-as before (byte-identical); a tightened rung adds
-`agr_optimizer = select_optimizer(QP(); <rung attrs>...)` — the plan-40-05 seam — asking
+as before (identical); a tightened rung adds
+`agr_optimizer = select_optimizer(QP(); <rung attrs>...)` — asking
 Clarabel for a MORE exact AGR point; NO gate is touched and the consensus knobs stay
 untouched. Returns the leg's HONEST outcome. Solver-outcome exceptions are RECORDED
 OUTCOMES per the honesty policy — a maxiter stall (`ConvergenceError`), a certificate
@@ -269,8 +269,8 @@ function run_admm(feeder, pf, aggs; T::Int, λ₀, agr_rung::String = "default")
     )
     flush(stdout)
     try
-        # The `default` rung splats NOTHING — the call is byte-identical to the
-        # pre-ladder one; a tightened rung threads the 40-05 agr_optimizer seam.
+        # The `default` rung splats NOTHING — the call is identical to the
+        # pre-ladder one; a tightened rung threads the agr_optimizer seam.
         r = solve_admm(
             feeder,
             pf,

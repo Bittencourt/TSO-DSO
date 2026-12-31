@@ -1,6 +1,6 @@
 # # The aggregator as an actor: retail wedge and behavioural scenarios
 #
-# Phase 44 (ACTOR-01..04) lets a group of site aggregators carry its own objective, lets several
+# The actor layer lets a group of site aggregators carry its own objective, lets several
 # actors sit at one bus, and lets a population respond only partially (or not at all) to the
 # price signal. The measurement is produced by `scripts/actor_behaviour_sweep.jl` and committed
 # to `results/actor_behaviour/actor_behaviour_sweep.csv`. This page reads that committed artifact
@@ -50,10 +50,19 @@ function read_csv(path)
 end
 num(s) = (v = tryparse(Float64, s); v === nothing ? NaN : v)
 
-rows = read_csv(joinpath(pkgdir(TSODSO), "results", "actor_behaviour", "actor_behaviour_sweep.csv"))
+rows = read_csv(
+    joinpath(pkgdir(TSODSO), "results", "actor_behaviour", "actor_behaviour_sweep.csv"),
+)
 wedge = filter(r -> r["fixture"] == "ieee13_wedge", rows)
 behav = filter(r -> r["fixture"] == "ieee123_behaviour", rows)
-println(length(rows), " committed measurement rows (", length(wedge), " wedge, ", length(behav), " behaviour)")
+println(
+    length(rows),
+    " committed measurement rows (",
+    length(wedge),
+    " wedge, ",
+    length(behav),
+    " behaviour)",
+)
 total_s = sum(num(r["runtime_s"]) for r in rows)
 @printf("total sweep runtime recorded in the CSV: %.1f min\n", total_s / 60)
 
@@ -67,13 +76,24 @@ total_s = sum(num(r["runtime_s"]) for r in rows)
 
 @printf(
     "%-6s %-10s %14s %12s %12s %12s %10s\n",
-    "m", "verdict", "social W", "dW abs", "dW rel", "actor profit", "cent gap"
+    "m",
+    "verdict",
+    "social W",
+    "dW abs",
+    "dW rel",
+    "actor profit",
+    "cent gap"
 )
 for r in sort(wedge; by = r -> num(r["wedge"]))
     @printf(
         "%-6s %-10s %14.4f %12.3e %12.3e %12.4f %10.2e\n",
-        r["wedge"], r["verdict"], num(r["welfare"]), num(r["dW_abs"]), num(r["dW_rel"]),
-        num(r["ledger_total_actor_1"]), num(r["cent_dadp_gap"])
+        r["wedge"],
+        r["verdict"],
+        num(r["welfare"]),
+        num(r["dW_abs"]),
+        num(r["dW_rel"]),
+        num(r["ledger_total_actor_1"]),
+        num(r["cent_dadp_gap"])
     )
 end
 
@@ -84,8 +104,12 @@ end
 let ws = sort(wedge; by = r -> num(r["wedge"]))
     pos = filter(r -> r["verdict"] == "ok" && num(r["wedge"]) > 0, ws)
     neg = count(r -> num(r["ledger_total_actor_1"]) < 0, pos)
-    @printf("m > 0 rows with a negative actor profit: %d of %d (profits: %s)\n", neg, length(pos),
-        join((@sprintf("%.4f", num(r["ledger_total_actor_1"])) for r in pos), ", "))
+    @printf(
+        "m > 0 rows with a negative actor profit: %d of %d (profits: %s)\n",
+        neg,
+        length(pos),
+        join((@sprintf("%.4f", num(r["ledger_total_actor_1"])) for r in pos), ", ")
+    )
 end
 
 # The loss `dW` is positive for every `m > 0`, but only the step from `m = 0` to the first
@@ -120,11 +144,15 @@ end
 # a **grouping only**: a portfolio spanning several buses has no shared-resource coupling between
 # its sites (a joint capacity limit across buses is deferred as ACTOR-F2). The settlement adapters
 # sum nets and utilities per bus on shared buses, and the actor profit is a separate, exactly
-# conserving mirror pair `(:actor, id)` / `(:aggregator, bus)` in the Phase-41 ledger, so
+# conserving mirror pair `(:actor, id)` / `(:aggregator, bus)` in the settlement ledger, so
 # `ledger_residual == 0.0` holds on every row of the artifact (checked live below).
 
 let ok = filter(r -> r["verdict"] == "ok", rows)
-    @printf("ledger_residual == 0.0 on %d of %d ok rows\n", count(r -> num(r["ledger_residual"]) == 0.0, ok), length(ok))
+    @printf(
+        "ledger_residual == 0.0 on %d of %d ok rows\n",
+        count(r -> num(r["ledger_residual"]) == 0.0, ok),
+        length(ok)
+    )
 end
 
 # ## 4. Behavioural scenarios (IEEE-123)
@@ -153,13 +181,30 @@ end
 
 @printf(
     "%-5s %-8s %-9s %-4s %-8s %14s %12s %10s %10s %9s\n",
-    "xi", "opt_out", "r", "seed", "verdict", "social W", "dW abs", "DADP mean", "DADP max", "rebound"
+    "xi",
+    "opt_out",
+    "r",
+    "seed",
+    "verdict",
+    "social W",
+    "dW abs",
+    "DADP mean",
+    "DADP max",
+    "rebound"
 )
 for r in sort(behav; by = r -> (-num(r["xi"]), num(r["opt_out"]), r["r"], num(r["seed"])))
     @printf(
         "%-5s %-8s %-9s %-4s %-8s %14.4f %12.3e %10.4f %10.4f %9.4f\n",
-        r["xi"], r["opt_out"], r["r"], r["seed"], r["verdict"], num(r["welfare"]),
-        num(r["dW_abs"]), num(r["dadp_mean"]), num(r["dadp_max"]), num(r["rebound_ratio"])
+        r["xi"],
+        r["opt_out"],
+        r["r"],
+        r["seed"],
+        r["verdict"],
+        num(r["welfare"]),
+        num(r["dW_abs"]),
+        num(r["dadp_mean"]),
+        num(r["dadp_max"]),
+        num(r["rebound_ratio"])
     )
 end
 
@@ -182,16 +227,30 @@ end
 # sign-mixed `dW` of the non-trivial rows, printed as `noise floor` below.
 
 let ok = filter(r -> r["verdict"] == "ok", behav)
-    ref = only(filter(r -> num(r["xi"]) == 1 && num(r["opt_out"]) == 0 && r["r"] == "none", ok))
+    ref = only(
+        filter(r -> num(r["xi"]) == 1 && num(r["opt_out"]) == 0 && r["r"] == "none", ok),
+    )
     Wref = num(ref["welfare"])
     spread = maximum(abs(num(r["welfare"]) - Wref) for r in ok) / abs(Wref)
     @printf("largest |W - W_ref| / |W_ref| over the grid: %.3e\n", spread)
     xi0 = [num(r["welfare"]) for r in ok if num(r["xi"]) == 0]
-    @printf("xi = 0 rows: %d, max pairwise welfare difference %.3e (bitwise repeats, not a noise measure)\n", length(xi0), maximum(xi0) - minimum(xi0))
-    nontrivial = [r for r in ok if num(r["xi"]) != 0 && !(num(r["xi"]) == 1 && num(r["opt_out"]) == 0 && r["r"] == "none")]
+    @printf(
+        "xi = 0 rows: %d, max pairwise welfare difference %.3e (bitwise repeats, not a noise measure)\n",
+        length(xi0),
+        maximum(xi0) - minimum(xi0)
+    )
+    nontrivial = [
+        r for r in ok if num(r["xi"]) != 0 &&
+            !(num(r["xi"]) == 1 && num(r["opt_out"]) == 0 && r["r"] == "none")
+    ]
     dws = [num(r["dW_abs"]) for r in nontrivial]
-    @printf("noise floor: max |dW| over %d non-trivial rows = %.3e absolute; %d positive, %d negative dW\n",
-        length(dws), maximum(abs, dws), count(>(0), dws), count(<(0), dws))
+    @printf(
+        "noise floor: max |dW| over %d non-trivial rows = %.3e absolute; %d positive, %d negative dW\n",
+        length(dws),
+        maximum(abs, dws),
+        count(>(0), dws),
+        count(<(0), dws)
+    )
     dm = maximum(abs(num(r["dadp_mean"]) - num(ref["dadp_mean"])) for r in ok)
     @printf("largest change of the mean DADP versus the anchor: %.3e\n", dm)
 end
@@ -204,13 +263,23 @@ end
 # the summed per-device baseline against the realised net load; the ratio is `NaN` exactly when
 # there is no reduction hour.
 
-@printf("%-14s %-6s %14s %14s %14s\n", "fixture", "m/xi", "aggregators", "merch. surplus", "rebound ratio")
+@printf(
+    "%-14s %-6s %14s %14s %14s\n",
+    "fixture",
+    "m/xi",
+    "aggregators",
+    "merch. surplus",
+    "rebound ratio"
+)
 for r in rows
     r["verdict"] == "ok" || continue
     @printf(
         "%-14s %-6s %14.4f %14.4f %14.4f\n",
-        r["fixture"], r["fixture"] == "ieee13_wedge" ? r["wedge"] : r["xi"],
-        num(r["ledger_total_aggregators"]), num(r["ledger_merchandising"]), num(r["rebound_ratio"])
+        r["fixture"],
+        r["fixture"] == "ieee13_wedge" ? r["wedge"] : r["xi"],
+        num(r["ledger_total_aggregators"]),
+        num(r["ledger_merchandising"]),
+        num(r["rebound_ratio"])
     )
 end
 
@@ -222,7 +291,16 @@ end
 let bad = filter(r -> r["verdict"] != "ok", rows)
     println(isempty(bad) ? "no refused points in this artifact" : "refused points:")
     for r in bad
-        println("  ", r["fixture"], " wedge=", r["wedge"], " xi=", r["xi"], " -> ", r["verdict"])
+        println(
+            "  ",
+            r["fixture"],
+            " wedge=",
+            r["wedge"],
+            " xi=",
+            r["xi"],
+            " -> ",
+            r["verdict"],
+        )
     end
 end
 

@@ -16,7 +16,7 @@
 #   2. A SOFT DEPARTURE TARGET. A shortfall variable `s >= 0` with `s >= E_target - soc[t_dep+1]`
 #      and a welfare penalty `-(κ/2)·s²` (quadratic, matching the codebase's QuadExpr utility
 #      style). The target can always be missed at a price, so the device is always feasible.
-#      WRAP-SESSION LIMITATION (review WR-01, pinned by test). The model has ONE SOC trajectory over
+#      WRAP-SESSION LIMITATION (pinned by test). The model has ONE SOC trajectory over
 #      the horizon `t = 1:T` with `soc[1] = soc0` and the target tied to `soc[t_dep+1]`. For a wrap
 #      session (`t_dep < t_arr`, e.g. arrive 20 -> depart 5 of the NEXT cycle) the energy that
 #      counts toward the target is therefore ONLY what is charged in hours `1..t_dep`: `soc0` acts as

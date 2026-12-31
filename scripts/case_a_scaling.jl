@@ -1,6 +1,6 @@
 # scripts/case_a_scaling.jl
 #
-# POP-05 (Phase 40): the measured scaling report of the `:case_a_784` thesis population —
+# The measured scaling report of the `:case_a_784` thesis population —
 # a deterministic nested-prefix population LADDER (ADMM iterations + wall time per rung)
 # and a subprocess-driven THREADS SWEEP of the full-population ADMM solve.
 #
@@ -26,7 +26,7 @@
 #                   tripwire; aborts loudly on drift). One row per rung →
 #                   results/case_a_population/scaling_ladder.csv
 #   threads-sweep — ONE full-population solve with the executor chosen by the process's
-#                   own thread count: `parallel = Threads.nthreads() > 1` (the Phase-39
+#                   own thread count: `parallel = Threads.nthreads() > 1` (the
 #                   opt-in, kwarg-only — NO Scenario seam, scenario identity stays
 #                   executor-blind per PAR-04). With `parallel = true` on a 1-thread
 #                   runtime solve_admm THROWS (fail-loud) — this script surfaces the error
@@ -123,10 +123,14 @@ parse_args!(args) = (
         T >= 1 || throw(ArgumentError("--t-horizon must be ≥ 1 (got $T)"))
         T
     end,
-    time_limit_s = let tl = parse(Float64, parse_kv_flag(args, "--time-limit-s", "1800.0"))
-        tl > 0 ||
-            throw(ArgumentError("--time-limit-s must be > 0 (got $tl) — the honest " *
-                                ":budget_exceeded path needs a finite positive budget"))
+    time_limit_s = let tl =
+            parse(Float64, parse_kv_flag(args, "--time-limit-s", "1800.0"))
+        tl > 0 || throw(
+            ArgumentError(
+                "--time-limit-s must be > 0 (got $tl) — the honest " *
+                ":budget_exceeded path needs a finite positive budget",
+            ),
+        )
         tl
     end,
     threads_declared = let s = parse_kv_flag(args, "--threads", nothing)
@@ -160,8 +164,10 @@ function run_solve_outcome(solve::Function)
             exact_maxgap = num_or_missing(r.exact_maxgap),
         )
     catch err
-        err isa ConvergenceError || err isa CertificateError ||
-            err isa SolveFailedError || rethrow()
+        err isa ConvergenceError ||
+            err isa CertificateError ||
+            err isa SolveFailedError ||
+            rethrow()
         iters = err.iterations === nothing ? -1 : Int(err.iterations)
         return (
             status = "error:" * string(nameof(typeof(err))),
@@ -290,14 +296,12 @@ function ladder_main(T_H::Int, time_limit_s::Real)
                 profiles,
                 sub_seed(SEED, :population),
             )
-            length(aggs_rung) == length(full_ref) &&
-                all(
-                    aggregators_structurally_equal(r, f) for
-                    (r, f) in zip(aggs_rung, full_ref)
-                ) || error(
-                    "ladder 1.0-fraction rung does NOT match build_population(:case_a_784, ...) " *
-                    "— the prefix construction drifted from the builder (aborting loudly)",
-                )
+            length(aggs_rung) == length(full_ref) && all(
+                aggregators_structurally_equal(r, f) for (r, f) in zip(aggs_rung, full_ref)
+            ) || error(
+                "ladder 1.0-fraction rung does NOT match build_population(:case_a_784, ...) " *
+                "— the prefix construction drifted from the builder (aborting loudly)",
+            )
             println(
                 "  ✓ 1.0-fraction rung matches the build_population roll-up " *
                 "(structural check, $houses_actual houses)",
@@ -309,15 +313,17 @@ function ladder_main(T_H::Int, time_limit_s::Real)
             "aggregators=$(length(aggs_rung)) — solving (serial, executor defaults)...",
         )
         flush(stdout)
-        wall_s = @elapsed outcome = run_solve_outcome(() -> solve_admm(
-            feeder,
-            pf,
-            aggs_rung;
-            T = T_H,
-            λ₀ = λ₀,
-            ρ = ρ,
-            time_limit_s = time_limit_s,
-        ))
+        wall_s = @elapsed outcome = run_solve_outcome(
+            () -> solve_admm(
+                feeder,
+                pf,
+                aggs_rung;
+                T = T_H,
+                λ₀ = λ₀,
+                ρ = ρ,
+                time_limit_s = time_limit_s,
+            ),
+        )
         row = (
             mode = "ladder",
             rung_label = "rung$i",
@@ -335,11 +341,7 @@ function ladder_main(T_H::Int, time_limit_s::Real)
             exact_maxgap = outcome.exact_maxgap,
             wall_s = wall_s,
         )
-        upsert_row(
-            LADDER_CSV,
-            row;
-            key = (:mode, :threads, :fraction, :seed, :t_horizon),
-        )
+        upsert_row(LADDER_CSV, row; key = (:mode, :threads, :fraction, :seed, :t_horizon))
         println(
             "  → iters=$(row.iters) status=$(row.status) wall_s=$(round(wall_s; digits = 2)) " *
             "recorded (stall/refusal/budget rows carry missing welfare/exact_maxgap)",
@@ -388,16 +390,18 @@ function sweep_main(T_H::Int, time_limit_s::Real, threads_declared::Union{Nothin
     # Kwarg-only direct call (NO Scenario seam — locked); `parallel = true` on a 1-thread
     # runtime THROWS (solve_admm fail-loud guard) and this script lets it propagate — the
     # process exits nonzero, never degrading to serial.
-    wall_s = @elapsed outcome = run_solve_outcome(() -> solve_admm(
-        feeder,
-        ConvexBranchFlow(),
-        aggs;
-        T = T_H,
-        λ₀ = λ₀,
-        ρ = rho_executor_default(),
-        time_limit_s = time_limit_s,
-        parallel = parallel,
-    ))
+    wall_s = @elapsed outcome = run_solve_outcome(
+        () -> solve_admm(
+            feeder,
+            ConvexBranchFlow(),
+            aggs;
+            T = T_H,
+            λ₀ = λ₀,
+            ρ = rho_executor_default(),
+            time_limit_s = time_limit_s,
+            parallel = parallel,
+        ),
+    )
     row = (
         mode = "threads-sweep",
         julia_version = string(VERSION),

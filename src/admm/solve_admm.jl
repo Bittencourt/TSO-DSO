@@ -209,14 +209,14 @@ independently measured noise floor for the tolerance they pass, mirroring how
 An ADDITIVE kwarg threading a caller-supplied optimizer factory into EVERY AGR-OPT
 subproblem of this call (via [`_admm_build`](@ref) → [`build_agr_opt`](@ref)'s `optimizer`
 kwarg). The default `nothing` resolves to the plain `select_optimizer(QP())` factory —
-BYTE-IDENTICAL to the pre-seam behavior (golden policy; the knife-edge canary is never
+IDENTICAL to the pre-seam behavior (golden policy; the knife-edge canary is never
 re-pinned). UNTYPED, mirroring `reactive_consensus` in the same signature.
 
 Purpose: answer a certificate-NOISE refusal at the final consolidation by tightening the
 SOLVER's convergence precision — NEVER by touching a gate. Measured case (POP-04): the
 converged 784-house full-population ADMM point is refused by the battery-complementarity
 certificate, whose product sits 0.04% over the ~1e-12 relative band at the
-per-house-divided battery scale (40-02/40-03 summaries, `agreement.csv`). The intended
+per-house-divided battery scale (`agreement.csv`). The intended
 override shape is a tighter Clarabel factory:
 `agr_optimizer = select_optimizer(QP(); tol_gap_abs = …, tol_gap_rel = …)`.
 The factory is applied at BUILD time and AGR models are built ONCE, so the seam covers
@@ -303,7 +303,7 @@ row of `dadp`); see `_agr_result_keys`.
     no-slack) refuses the CONVERGED point; its `iterations` field carries the ADMM iteration
     count reached before the refusal.
 
-# Actor objectives (Phase 44)
+# Actor objectives
 
 `actors` (optional `Vector{Portfolio}` partitioning `aggregators`) applies each portfolio's
 objective to its sites; a [`ProfitObjective`](@ref) adds a retail margin to the AGR-OPT `pag`
@@ -311,7 +311,7 @@ coefficient (a weighted objective inside the same price-taking equilibrium, not 
 aggregator). When some objective is
 non-default the converged result gains a trailing `actor` key
 `(; social_welfare, actor_objective_value, profit_by_actor, retail_wedge)`; `welfare` always
-stays SOCIAL welfare. `actors = nothing` is byte-identical to before.
+stays SOCIAL welfare. `actors = nothing` is identical to before.
 
 Several actors/sites at ONE bus (ACTOR-03): when `actors` is given and any bus carries more
 than one site, the solve routes automatically to the slot branch. Each site is one consensus pair
@@ -393,7 +393,7 @@ function solve_admm(
         ),
     )
 
-    # Phase 44 actors: validate the partition and every wedge BEFORE any model build. The
+    # Actors: validate the partition and every wedge BEFORE any model build. The
     # per-bus objective Dict is valid on the legacy 1:1 path (one aggregator per bus); a bus
     # carrying several sites (ACTOR-03) is routed to the slot branch, where objectives are
     # per SITE (`site_objectives`), never per bus.
@@ -410,14 +410,15 @@ function solve_admm(
         if any(!is_default_objective, ex_all.site_objective)
             if !shared_bus
                 objectives = Dict{Int, AbstractActorObjective}(
-                    aggregators[k].bus => ex_all.site_objective[k] for k in eachindex(aggregators)
+                    aggregators[k].bus => ex_all.site_objective[k] for
+                    k in eachindex(aggregators)
                 )
             end
             actor_info = ex_all
         end
     end
 
-    # Phase 44 slot branch: the (actor, bus) slot table replaces the load-node axis. Reached
+    # Slot branch: the (actor, bus) slot table replaces the load-node axis. Reached
     #  (a) AUTOMATICALLY when `actors` is given and any bus carries more than one site
     #      (ACTOR-03: several actors/sites at one bus share the nodal price), or
     #  (b) via the TEST SEAM `_force_slot_path` on a population with at most one site per bus
@@ -427,8 +428,10 @@ function solve_admm(
     site_objectives = nothing
     if shared_bus ||
        (_force_slot_path && length(Set(a.bus for a in aggregators)) == length(aggregators))
-        site_actor = actors === nothing ? collect(eachindex(aggregators)) : ex_all.site_actor
-        slots = build_slot_table([a.bus for a in aggregators], site_actor, length(feeder.buses))
+        site_actor =
+            actors === nothing ? collect(eachindex(aggregators)) : ex_all.site_actor
+        slots =
+            build_slot_table([a.bus for a in aggregators], site_actor, length(feeder.buses))
         if actor_info !== nothing
             site_objectives = AbstractActorObjective[
                 ex_all.site_objective[k] for k in eachindex(aggregators)
@@ -446,7 +449,7 @@ function solve_admm(
     rmode = _react_mode(mode)
 
     # Resolve the aggregator solver-precision seam ONCE, before the build: `nothing`
-    # (the default) selects the plain QP factory — byte-identical to the pre-seam
+    # (the default) selects the plain QP factory — identical to the pre-seam
     # behavior. A caller-supplied factory (a tighter Clarabel configuration) governs
     # every AGR solve of this call (build-once: mid-loop AND certify re-solves).
     agr_factory = agr_optimizer === nothing ? select_optimizer(QP()) : agr_optimizer
@@ -563,12 +566,15 @@ function solve_admm(
         end
     end
     if actor_info !== nothing && result.status === :converged
-        result = (; result..., actor = _actor_report(result, aggregators, actors, actor_info, T, site_slot))
+        result = (;
+            result...,
+            actor = _actor_report(result, aggregators, actors, actor_info, T, site_slot),
+        )
     end
     return result
 end
 
-# Phase 44: actor-side report appended to a converged result. `welfare` is already SOCIAL
+# Actor-side report appended to a converged result. `welfare` is already SOCIAL
 # (utilities minus λ₀ᵀp_import); the actor objective value and per-portfolio profit are
 # separate fields, computed from each site's published dispatch (net INJECTION, load < 0).
 function _actor_report(result, aggregators, actors, ex, T, site_slot = nothing)

@@ -35,8 +35,8 @@ for src in (
     # substrate B (real IEEE-123, ~16 min) is loaded from results/socp_applicability/ because
     # it exceeds this job's whole CI timeout. See the page's own note.
     "socp_applicability.jl",
-    "socp_highpv_exactness.jl",   # DEV-09 high-PV exactness re-measurement + Volt-VAR comparator
-    "aggregator_actor.jl",        # Phase 44 aggregator-as-actor: retail wedge, shared buses, behavioural scenarios
+    "socp_highpv_exactness.jl",   # high-PV exactness re-measurement + Volt-VAR comparator
+    "aggregator_actor.jl",        # aggregator-as-actor: retail wedge, shared buses, behavioural scenarios
     # IEEE-8500 scalability benchmark: a cheap live slice (ieee8500-mv,
     # lowest density, Clarabel only) + the committed cross-fixture density-sweep curve, following
     # socp_applicability.jl's own precomputed-results precedent — the full grid
@@ -53,17 +53,17 @@ for src in (
     # the agreement/scaling sections read from results/case_a_population/ (the
     # committed-CSV pattern this page set's precomputed pages follow).
     "case_a_population.jl",
-    # Settlement, tariffs & equity (Phase 41): a seconds-scale live slice (2-bus ledger,
+    # Settlement, tariffs & equity: a seconds-scale live slice (2-bus ledger,
     # revenue-neutral flat/TOU, price-taker, feasibility status, equity metrics) plus the
     # tariff-comparison sections read from results/settlement_comparison/ — the same
     # committed-CSV pattern as the Case-A population page above.
     "settlement_equity.jl",
     "flex_market.jl",           # flexibility market vs price coordination, read from results/settlement_comparison/
-    # Case A welfare-gain magnitude (Phase 42): the honest pre-registered measurement's
+    # Case A welfare-gain magnitude: the honest pre-registered measurement's
     # writeup. The live/precomputed split here is TOTAL — the page SOLVES NOTHING at all:
     # its whole live slice is reading results/thesis_case_a_magnitude/*.csv (a
     # seconds-scale committed-CSV read; the docs 30-min CI budget is safe), and every
-    # derived percentage is recomputed LIVE from the committed rows (the Phase-28 CR-01
+    # derived percentage is recomputed LIVE from the committed rows (the
     # no-stale-derived-figures discipline) — following the settlement_equity.jl
     # committed-CSV page pattern.
     "case_a_magnitude.jl",

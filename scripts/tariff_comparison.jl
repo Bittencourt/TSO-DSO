@@ -1,8 +1,8 @@
 # scripts/tariff_comparison.jl
 #
-# SETL-02/05 (Phase 41): the committed tariff-comparison measurement — ONE DADP run per
-# mode, settled and re-dispatched per tariff (`:dadp` / `:flat` / `:tou` / `:fit`) on the
-# SAME feeder + population via `TSODSO.compare_tariffs`, with per-leg welfare, ledger
+# The committed tariff-comparison measurement — ONE DADP run per mode, settled and
+# re-dispatched per tariff (`:dadp` / `:flat` / `:tou` / `:fit`) on the SAME feeder +
+# population via `TSODSO.compare_tariffs`, with per-leg welfare, ledger
 # totals, AC feasibility statuses, equity metrics on bills/surplus, and rebound.
 #
 # usage:
@@ -59,7 +59,7 @@
 #                  the exact `_case_a_house` primitives in `case_a_household_map` order
 #                  (bus-major, house-index ascending — the alignment is asserted) so the
 #                  per-house attribution cannot drift from the population. LONG-RUNNING:
-#                  the ADMM leg alone is ~10+ min per the Phase-40 measurement.
+#                  the ADMM leg alone is ~10+ min per the scaling measurement.
 #   ieee123        The modified IEEE-123 feeder with the certified test-fixture population
 #                  (test/fixtures_ieee123.jl, copied below: 85 load nodes, one seeded
 #                  Thermostatic + Deferrable + PVBattery house per node, seed 20260719),
@@ -103,7 +103,7 @@
 # Honesty policy for per-leg statuses: `compare_tariffs` records every leg as a row,
 # never dropped. A solver-outcome failure of the DADP run itself (a maxiter stall
 # `ConvergenceError`, a certificate refusal `CertificateError` — the EXPECTED full-
-# population outcome at executor defaults per the Phase-40 measurement — a solver
+# population outcome at executor defaults per the scaling measurement — a solver
 # failure `SolveFailedError`, or the ADMM non-`:converged` typed guard
 # `UnconvergedAdmmError` a budget stop produces) is RECORDED by this script as its own
 # status row (tariff = "(run)", certified values missing, iterations from the error
@@ -172,7 +172,7 @@ const SEED_GROUND = 20260718   # the ground-fixture regression seed (IEEE13Fixtu
 # smoke mode's measurement configuration. NOT the thesis seed: the seed-42 default
 # population's centralized run is REFUSED at the battery-complementarity certificate on
 # this runtime (bus 5, t=16 — recorded as its own honest "(run)" status row in the CSV,
-# the Phase-40 refusal class at executor defaults); the smoke leg exists to exercise the
+# the known refusal class at executor defaults); the smoke leg exists to exercise the
 # comparison pipeline, and 20260718 is the seed the ground fixture was calibrated and
 # validated with. The case-a-784 mode keeps the LOCKED thesis seed below.
 const SEED_CASE_A = 42
@@ -310,7 +310,7 @@ function run_compare_outcome(compare::Function)
             # the ADMM adapter's typed non-`:converged` refusal — the recorded shape of
             # a wall-clock budget stop (a budget stop carries NO certified price).
             # Caught BY TYPE: an unrelated ArgumentError that merely mentions
-            # ":converged" propagates and exits nonzero (the WR-05 discipline).
+            # ":converged" propagates and exits nonzero.
             status = "error:unconverged_admm"
             message = first(string(err.msg), 400)
             iters = missing
@@ -513,7 +513,7 @@ const REBOUND_COLS = Symbol[
 # All three artifacts EXIST regardless of outcome (header-only = certified nothing).
 # Called BEFORE the run-failure branch in both modes: a "(run)" status row must never
 # ship without its sibling header-only tables (the docs readers open all three
-# unconditionally; a missing FILE would read as "the measurement never ran" — WR-04).
+# unconditionally; a missing FILE would read as "the measurement never ran").
 function ensure_all_schemas()
     ensure_schema(SUMMARY_CSV, SUMMARY_COLS)
     ensure_schema(BILLS_CSV, BILLS_COLS)
@@ -1234,7 +1234,7 @@ function caseA_main(T_H::Int, seed::Int, time_limit_s::Real)
         write_run_status_row(outcome, "case-a-784", "admm", T_H, seed)
         println(
             "  → ADMM run RECORDED as $(outcome.status) iters=$(outcome.iters) — the expected " *
-            "executor-default outcome at the full population (Phase-40 precedent: the final " *
+            "executor-default outcome at the full population (measured precedent: the final " *
             "battery-complementarity certificate refuses; a status row IS the artifact, " *
             "never re-tuned) → $SUMMARY_CSV",
         )

@@ -29,27 +29,32 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
 const TARGETS = Dict(
     "ieee13_admm" => (
         "test_ieee123_admm.jl",
-        ["ieee13 admm 4q-bess: live reactive dual-ascent supporting evidence, NOT CI-gating (ieee13, 4q)"],
+        [
+            "ieee13 admm 4q-bess: live reactive dual-ascent supporting evidence, NOT CI-gating (ieee13, 4q)",
+        ],
         "",
     ),
-    "stochastic_welfare" => ("test_stochastic_welfare.jl", String[], "stochastic_welfare:"),
+    "stochastic_welfare" =>
+        ("test_stochastic_welfare.jl", String[], "stochastic_welfare:"),
     "fit_baseline" => (
         "test_pricing_welfare.jl",
-        ["welfare surplus accounting: +25% FIT ratio golden + non-failing thesis cross-check"],
+        [
+            "welfare surplus accounting: +25% FIT ratio golden + non-failing thesis cross-check",
+        ],
         "",
     ),
 )
-const ADMM_CROSSVAL = (
-    "test_admm.jl",
-    "admm: cross-validation ieee13 welfare + DADP (crossval, ieee13)",
-)
+const ADMM_CROSSVAL =
+    ("test_admm.jl", "admm: cross-validation ieee13 welfare + DADP (crossval, ieee13)")
 const TARGET_ORDER = ["ieee13_admm", "stochastic_welfare", "fit_baseline"]
 
 # ----------------------------------------------------------------------------------------
 # Pure helpers (exercised by --selftest)
 # ----------------------------------------------------------------------------------------
 
-"""Status/error tokens searched for in a child log, in reporting order."""
+"""
+Status/error tokens searched for in a child log, in reporting order.
+"""
 const LABEL_TOKENS = [
     "NUMERICAL_ERROR",
     "ALMOST_OPTIMAL",
@@ -58,12 +63,17 @@ const LABEL_TOKENS = [
     "ConvergenceError",
     "SolveFailedError",
 ]
-const STATUS_TOKENS = ["NUMERICAL_ERROR", "ALMOST_OPTIMAL", "ALMOST_SOLVED", "SLOW_PROGRESS"]
+const STATUS_TOKENS =
+    ["NUMERICAL_ERROR", "ALMOST_OPTIMAL", "ALMOST_SOLVED", "SLOW_PROGRESS"]
 
-"""Labels present in a child log (ConvergenceError is its own category)."""
+"""
+Labels present in a child log (ConvergenceError is its own category).
+"""
 labels_in(text::AbstractString) = [t for t in LABEL_TOKENS if occursin(t, text)]
 
-"""`solve_failed:<STATUS>` when the log shows a failed/almost solve, else `solved`."""
+"""
+`solve_failed:<STATUS>` when the log shows a failed/almost solve, else `solved`.
+"""
 function solve_label(text::AbstractString)
     hits = [(first(findfirst(t, text)), t) for t in STATUS_TOKENS if occursin(t, text)]
     if !isempty(hits)
@@ -73,9 +83,11 @@ function solve_label(text::AbstractString)
     return "solved"
 end
 
-"""Outcome precedence: no_items > error > fail > broken > pass. `no_items` means the child's
+"""
+Outcome precedence: no_items > error > fail > broken > pass. `no_items` means the child's
 filter selected zero @testitems (or they recorded zero results): nothing was measured, so it
-must never count as a pass."""
+must never count as a pass.
+"""
 function outcome_of(
     fails::Integer,
     errors::Integer,
@@ -98,16 +110,28 @@ function csv_row(r)
     return join(
         csvfield.(
             string.([
-                r.timestamp, r.mode, r.target, r.repeat, r.version, r.outcome, r.passes,
-                r.fails, r.errors, r.broken, @sprintf("%.1f", r.secs), r.solve_label,
+                r.timestamp,
+                r.mode,
+                r.target,
+                r.repeat,
+                r.version,
+                r.outcome,
+                r.passes,
+                r.fails,
+                r.errors,
+                r.broken,
+                @sprintf("%.1f", r.secs),
+                r.solve_label,
                 join(r.labels, "|"),
-            ])
+            ]),
         ),
         ",",
     )
 end
 
-"""Parse the single machine-readable child line out of a child log; `nothing` if absent."""
+"""
+Parse the single machine-readable child line out of a child log; `nothing` if absent.
+"""
 function parse_child_line(text::AbstractString)
     m = match(
         r"^FLAKE_RESULT target=(\S+) outcome=(\S+) passes=(\d+) fails=(\d+) errors=(\d+) broken=(\d+) secs=([\d.]+) version=(\S+)$"m,
@@ -115,13 +139,20 @@ function parse_child_line(text::AbstractString)
     )
     m === nothing && return nothing
     return (
-        target = m[1], outcome = m[2], passes = parse(Int, m[3]), fails = parse(Int, m[4]),
-        errors = parse(Int, m[5]), broken = parse(Int, m[6]), secs = parse(Float64, m[7]),
+        target = m[1],
+        outcome = m[2],
+        passes = parse(Int, m[3]),
+        fails = parse(Int, m[4]),
+        errors = parse(Int, m[5]),
+        broken = parse(Int, m[6]),
+        secs = parse(Float64, m[7]),
         version = m[8],
     )
 end
 
-"""Findings text per (target, version, mode) for a vector of row NamedTuples."""
+"""
+Findings text per (target, version, mode) for a vector of row NamedTuples.
+"""
 function findings_text(rows, stamp)
     io = IOBuffer()
     println(io, "== flake_rate run $stamp ==")
@@ -130,15 +161,24 @@ function findings_text(rows, stamp)
         rs = [r for r in rows if r.target == tg && r.version == ver && r.mode == mode]
         n = length(rs)
         np = count(r -> r.outcome == "pass", rs)
-        hist = Dict{String,Int}()
+        hist = Dict{String, Int}()
         for r in rs, l in r.labels
             hist[l] = get(hist, l, 0) + 1
         end
         nsf = count(r -> r.solve_label != "solved", rs)
-        histtxt = isempty(hist) ? "none" : join(("$k=$v" for (k, v) in sort!(collect(hist))), " ")
+        histtxt =
+            isempty(hist) ? "none" : join(("$k=$v" for (k, v) in sort!(collect(hist))), " ")
         @printf(
-            io, "%s [julia %s, %s]: n=%d pass=%d rate=%.3f solve_failed=%d labels: %s\n",
-            tg, ver, mode, n, np, np / max(n, 1), nsf, histtxt
+            io,
+            "%s [julia %s, %s]: n=%d pass=%d rate=%.3f solve_failed=%d labels: %s\n",
+            tg,
+            ver,
+            mode,
+            n,
+            np,
+            np / max(n, 1),
+            nsf,
+            histtxt
         )
     end
     return String(take!(io))
@@ -151,14 +191,17 @@ function selftest()
     @assert labels_in(clean) == String[]
     @assert solve_label(bad) == "solve_failed:ALMOST_OPTIMAL"
     @assert solve_label("SolveFailedError only") == "solve_failed:UNKNOWN"
-    @assert solve_label("a NUMERICAL_ERROR then ALMOST_OPTIMAL") == "solve_failed:NUMERICAL_ERROR"
+    @assert solve_label("a NUMERICAL_ERROR then ALMOST_OPTIMAL") ==
+            "solve_failed:NUMERICAL_ERROR"
     @assert solve_label(clean) == "solved"
     @assert outcome_of(0, 0, 0) == "pass" && outcome_of(0, 0, 1) == "broken"
     @assert outcome_of(1, 0, 1) == "fail" && outcome_of(0, 1, 1) == "error"
     @assert outcome_of(0, 0, 0; selected = 0, total = 0) == "no_items"
     @assert outcome_of(0, 0, 0; selected = 1, total = 0) == "no_items"
     @assert outcome_of(0, 1, 0; selected = 0) == "no_items"
-    np = parse_child_line("FLAKE_RESULT target=x outcome=no_items passes=0 fails=0 errors=0 broken=0 secs=0.1 version=1.10.11\n")
+    np = parse_child_line(
+        "FLAKE_RESULT target=x outcome=no_items passes=0 fails=0 errors=0 broken=0 secs=0.1 version=1.10.11\n",
+    )
     @assert np !== nothing && np.outcome == "no_items"
     # Test.get_test_counts: Tuple on Julia 1.10, TestCounts struct on 1.11+.
     @assert counts_from((1, 2, 3, 4, 10, 20, 30, 40, 0.5)) ==
@@ -170,21 +213,35 @@ function selftest()
             @test true
         end
     end
-    @assert counts_from(Test.get_test_counts(tsc)) == (passes = 2, fails = 0, errors = 0, broken = 1)
+    @assert counts_from(Test.get_test_counts(tsc)) ==
+            (passes = 2, fails = 0, errors = 0, broken = 1)
     line = "noise\nFLAKE_RESULT target=fit_baseline outcome=broken passes=9 fails=0 errors=0 broken=1 secs=12.5 version=1.12.5\n"
     p = parse_child_line(line)
     @assert p.outcome == "broken" && p.passes == 9 && p.version == "1.12.5"
     @assert parse_child_line(clean) === nothing
     r = (
-        timestamp = "t", mode = "fresh", target = "fit_baseline", repeat = 1, version = "1.12.5",
-        outcome = "pass", passes = 3, fails = 0, errors = 0, broken = 0, secs = 1.0,
-        solve_label = solve_label(bad), labels = labels_in(bad),
+        timestamp = "t",
+        mode = "fresh",
+        target = "fit_baseline",
+        repeat = 1,
+        version = "1.12.5",
+        outcome = "pass",
+        passes = 3,
+        fails = 0,
+        errors = 0,
+        broken = 0,
+        secs = 1.0,
+        solve_label = solve_label(bad),
+        labels = labels_in(bad),
     )
     row = csv_row(r)
     @assert count(==(','), row) == count(==(','), CSV_HEADER)
     @assert endswith(row, "ALMOST_OPTIMAL|ConvergenceError|SolveFailedError")
     f = findings_text([r], "stamp")
-    @assert occursin("fit_baseline [julia 1.12.5, fresh]: n=1 pass=1 rate=1.000 solve_failed=1", f)
+    @assert occursin(
+        "fit_baseline [julia 1.12.5, fresh]: n=1 pass=1 rate=1.000 solve_failed=1",
+        f,
+    )
     println("flake_rate selftest OK")
     return nothing
 end
@@ -194,7 +251,8 @@ end
 # ----------------------------------------------------------------------------------------
 
 function target_specs(target)
-    haskey(TARGETS, target) || error("unknown target $(repr(target)); choose from $(TARGET_ORDER)")
+    haskey(TARGETS, target) ||
+        error("unknown target $(repr(target)); choose from $(TARGET_ORDER)")
     file, names, prefix = TARGETS[target]
     specs = [(file, n, "") for n in names]
     isempty(prefix) || push!(specs, (file, "", prefix))
@@ -202,13 +260,16 @@ function target_specs(target)
     return specs
 end
 
-"""Hard error unless every spec's item name (or prefix) really appears in its test file."""
+"""
+Hard error unless every spec's item name (or prefix) really appears in its test file.
+"""
 function verify_targets(targets)
     for t in targets, (file, name, prefix) in target_specs(t)
         text = read(joinpath(ROOT, "test", file), String)
         needle = isempty(name) ? "@testitem \"" * prefix : "@testitem \"" * name * "\""
-        occursin(needle, text) ||
-            error("target $t: item $(repr(isempty(name) ? prefix : name)) not found in test/$file")
+        occursin(needle, text) || error(
+            "target $t: item $(repr(isempty(name) ? prefix : name)) not found in test/$file",
+        )
     end
 end
 
@@ -220,15 +281,18 @@ function item_filter(target)
     end
 end
 
-"""Run a target's items once in THIS process; returns the result NamedTuple."""
+"""
+Run a target's items once in THIS process; returns the result NamedTuple.
+"""
 function run_items(target)
     Core.eval(Main, :(using TestItemRunner))
     return Base.invokelatest(_run_items, target)
 end
 
-"""`(passes, fails, errors, broken)` (own + cumulative) from `Test.get_test_counts`, which
-returns a plain Tuple `(passes, fails, errors, broken, c_passes, c_fails, c_errors, c_broken,
-duration)` on Julia 1.10 and a `Test.TestCounts` struct on 1.11+."""
+"""
+`(passes, fails, errors, broken)` (own + cumulative) from `Test.get_test_counts`, which
+returns a plain Tuple `(passes, fails, errors, broken, c_passes, c_fails, c_errors, c_broken, duration)` on Julia 1.10 and a `Test.TestCounts` struct on 1.11+.
+"""
 function counts_from(c)
     if c isa Tuple
         np, nf, ne, nb, ncp, ncf, nce, ncb = c[1:8]
@@ -270,12 +334,23 @@ total_of(r) = r.passes + r.fails + r.errors + r.broken
 
 function child_main(target)
     r = run_items(target)
-    outcome = outcome_of(r.fails, r.errors, r.broken; selected = r.selected, total = total_of(r))
+    outcome =
+        outcome_of(r.fails, r.errors, r.broken; selected = r.selected, total = total_of(r))
     @printf(
         "FLAKE_RESULT target=%s outcome=%s passes=%d fails=%d errors=%d broken=%d secs=%.1f version=%s\n",
-        target, outcome, r.passes, r.fails, r.errors, r.broken, r.secs, string(VERSION)
+        target,
+        outcome,
+        r.passes,
+        r.fails,
+        r.errors,
+        r.broken,
+        r.secs,
+        string(VERSION)
     )
-    outcome == "no_items" && println(stderr, "flake_rate: target $target selected $(r.selected) item(s) and recorded $(total_of(r)) result(s); nothing measured")
+    outcome == "no_items" && println(
+        stderr,
+        "flake_rate: target $target selected $(r.selected) item(s) and recorded $(total_of(r)) result(s); nothing measured",
+    )
     return outcome == "no_items" ? 1 : 0
 end
 
@@ -300,7 +375,10 @@ end
 
 function row_from(mode, target, i, stamp, parsed, log_text)
     return (
-        timestamp = stamp, mode = mode, target = target, repeat = i,
+        timestamp = stamp,
+        mode = mode,
+        target = target,
+        repeat = i,
         version = parsed === nothing ? string(VERSION) : parsed.version,
         outcome = parsed === nothing ? "error" : parsed.outcome,
         passes = parsed === nothing ? 0 : parsed.passes,
@@ -308,12 +386,14 @@ function row_from(mode, target, i, stamp, parsed, log_text)
         errors = parsed === nothing ? 1 : parsed.errors,
         broken = parsed === nothing ? 0 : parsed.broken,
         secs = parsed === nothing ? 0.0 : parsed.secs,
-        solve_label = solve_label(log_text), labels = labels_in(log_text),
+        solve_label = solve_label(log_text),
+        labels = labels_in(log_text),
     )
 end
 
 function parent_main(args)
-    getopt(flag, default) = (i = findfirst(==(flag), args); i === nothing ? default : args[i+1])
+    getopt(flag, default) =
+        (i = findfirst(==(flag), args); i === nothing ? default : args[i + 1])
     repeats = parse(Int, getopt("--repeats", "20"))
     jobs = parse(Int, getopt("--jobs", "1"))
     inproc = parse(Int, getopt("--inprocess", "0"))
@@ -363,9 +443,18 @@ function parent_main(args)
         text = read(log, String)
         parsed = (
             target = t,
-            outcome = outcome_of(r.fails, r.errors, r.broken; selected = r.selected, total = total_of(r)),
+            outcome = outcome_of(
+                r.fails,
+                r.errors,
+                r.broken;
+                selected = r.selected,
+                total = total_of(r),
+            ),
             passes = r.passes,
-            fails = r.fails, errors = r.errors, broken = r.broken, secs = r.secs,
+            fails = r.fails,
+            errors = r.errors,
+            broken = r.broken,
+            secs = r.secs,
             version = string(VERSION),
         )
         push!(rows, row_from("inprocess", t, i, stamp, parsed, text))
@@ -384,7 +473,10 @@ function parent_main(args)
     println("wrote $csv")
     nno = count(r -> r.outcome == "no_items", rows)
     if nno > 0
-        println(stderr, "flake_rate: $nno run(s) selected no test items (outcome=no_items); exit 1")
+        println(
+            stderr,
+            "flake_rate: $nno run(s) selected no test items (outcome=no_items); exit 1",
+        )
         return 1
     end
     return 0
@@ -395,7 +487,7 @@ function main(args)
         selftest()
         return 0
     elseif (i = findfirst(==("--child"), args)) !== nothing
-        return child_main(args[i+1])
+        return child_main(args[i + 1])
     else
         return parent_main(args)
     end
