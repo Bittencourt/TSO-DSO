@@ -32,7 +32,10 @@ states evolve by the coupled Forward-Euler recursion (`t = 1:T`)
 
 with indoor air `Tin` held in the hard comfort band `Tmin ≤ Tin ≤ Tmax` for `t = 1:(T+1)`,
 the envelope mass `Tem` in a wide physical band `[Tem_min, Tem_max]`, and the concave
-comfort utility `U = −(b/2)·Σ_{t=1:T} (Tin[t] − Tmin)²` with `b > 0` (convex QP welfare).
+comfort utility `U = −(b/2)·Σ_{t=1:T} (Tin[t] − Tmax)²` with `b > 0` (convex QP welfare).
+The comfort reference is the WARM edge of the band, the heating mirror of the cooling
+`Thermostatic` model (thesis eq. 3.11), whose ideal is its cool edge `Tmin`: comfort rises as
+the room warms, so heating earns utility and price-driven preheating is not penalized.
 All quantities are in the single model per-unit system; coefficients are not rescaled.
 
 # Fields
@@ -327,7 +330,7 @@ one model without name collisions.
 
 RETURNS `(; vars = (; p, Tin, Tem, Tin0, Tem0), p_inject, utility)` with
 `p_inject[t] = −p[t]` (a heating load is a negative injection) and
-`utility = −(b/2)·Σ_{t=1:T}(Tin[t] − Tmin)²` as a `QuadExpr`. Writes nothing to
+`utility = −(b/2)·Σ_{t=1:T}(Tin[t] − Tmax)²` as a `QuadExpr`. Writes nothing to
 `ctx.residuals` and calls no `add_to_objective!`.
 """
 function contribute!(d::HeatPump, ctx::ModelContext; T::Int)
@@ -383,7 +386,8 @@ function contribute!(d::HeatPump, ctx::ModelContext; T::Int)
         @constraint(m, Tem[T + 1] == d.terminal)
     end
 
-    utility = sum(-(d.b / 2) * (Tin[t] - d.Tmin)^2 for t in 1:T)
+    # Heating comfort is referenced to the warm band edge Tmax (mirror of Thermostatic's Tmin).
+    utility = sum(-(d.b / 2) * (Tin[t] - d.Tmax)^2 for t in 1:T)
     p_inject = AffExpr[-p[t] for t in 1:T]
 
     return (; vars = (; p, Tin, Tem, Tin0, Tem0), p_inject, utility)

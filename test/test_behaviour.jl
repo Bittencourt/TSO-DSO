@@ -19,9 +19,10 @@
 #   Ub (regularised solve) vs unregularised U      7.37e-11 (EV)         2.2e-10
 #   wrapped two-bus crossval, 5 seeds x {hand-built [PartialCompliance(EV, .5), OptOut(HP),
 #     Rebound(PartialCompliance(Thermostatic, .5), W=6)], apply_behaviour(compliance=.5,
-#     opt_out=.4, rebound=(W=6, r=1), seed)}, swing price, solve_welfare (SOCP) vs solve_admm:
-#       |dWelfare|   hand max 6.25e-5, spec max 6.91e-5     pinned 2.08e-4 (3 x 6.91e-5)
-#       |dlambda|_2  hand max 6.30e-6, spec max 7.58e-6     pinned 2.28e-5 (3 x 7.58e-6)
+#     opt_out=.4, rebound=(W=6, r=1), seed)}, swing price, solve_welfare (SOCP, tol_gap 1e-10)
+#     vs solve_admm (re-measured 2026-12-31, heating comfort referenced to Tmax):
+#       |dWelfare|   hand max 7.16e-5, spec max 7.71e-5     pinned 2.32e-4 (3 x 7.71e-5)
+#       |dlambda|_2  hand max 7.14e-6, spec max 8.39e-6     pinned 2.52e-5 (3 x 8.39e-6)
 #     (|lambda|_2 ~ 27.04; every run converges in iters = 2; EV certificate ratio 0.0)
 
 @testmodule BehaviourFixtures begin
@@ -200,6 +201,13 @@ end
     F = BehaviourFixtures
     T = F.T
     ATOL_VIOL = 1.46e-10   # 3 x observed max (header table)
+    # "No curtailment" floor at default QP tolerances. With the heating comfort referenced
+    # to Tmax, a forbidden curtailment measures 6.5e-7 / 9.6e-7 at default Clarabel
+    # tolerances but 2.1e-9 / 7.5e-9 at 1e-12 tolerances, i.e. solver noise on a structural
+    # zero (Pmax = 0.016). 3 x the measured default-tolerance noise:
+    NOCURT = 3e-6
+    # A genuine curtailment under W = 6 measures 7.9e-4 (stable under tight tolerances).
+    CURT = 1e-4
 
     d = F.hp()
     bs = F.baseline(d)
@@ -216,7 +224,7 @@ end
     end
     # W = 6, r = 1: curtails and the recovery inequality holds at the solution
     w6 = F.solve_standalone(() -> Rebound(F.hp(), bs.b, 6, 1.0), F.SPIKE)
-    @test maximum(max.(0.0, w6.p .- bs.b)) > 1e-3
+    @test maximum(max.(0.0, w6.p .- bs.b)) > CURT
     @test violation(w6, 6, 1.0) <= ATOL_VIOL
     # W = 2, r = 2 (a hard recovery requirement): still feasible; recovery holds
     w2 = F.solve_standalone(() -> Rebound(F.hp(), bs.b, 2, 2.0), F.SPIKE)
@@ -224,14 +232,14 @@ end
     # baseline feasibility: the baseline itself satisfies the constraints (u = 0)
     # (solve succeeded with all curtailment forbidden by W = 3: p == b to the noise floor)
     w3 = F.solve_standalone(() -> Rebound(F.hp(), bs.b, 3, 1.0), F.SPIKE)
-    @test maximum(max.(0.0, w3.p .- bs.b)) <= 1e-9
+    @test maximum(max.(0.0, w3.p .- bs.b)) <= NOCURT
     # horizon clip, no wrap: a spike in the last hours cannot be curtailed unrecoverably
     spikeT = Float64[(t in 22:24) ? 60.0 : 6.6 for t in 1:T]
     free = F.solve_standalone(F.hp, spikeT)
     clipped = F.solve_standalone(() -> Rebound(F.hp(), bs.b, 3, 1.0), spikeT)
     @test maximum(max.(0.0, free.p .- bs.b)[22:24]) > 1e-4
-    @test maximum(max.(0.0, clipped.p .- bs.b)[22:24]) <= 1e-9
-    @test max(0.0, clipped.p[T] - bs.b[T]) <= 1e-9
+    @test maximum(max.(0.0, clipped.p .- bs.b)[22:24]) <= NOCURT
+    @test max(0.0, clipped.p[T] - bs.b[T]) <= NOCURT
     # stacked over PartialCompliance and exposing the curtailment variable
     st = F.solve_standalone(
         () -> Rebound(PartialCompliance(F.hp(), 0.5, bs.b, bs.Ub), bs.b, 6, 1.0),
@@ -593,9 +601,17 @@ end
     F = BehaviourFixtures
     T = F.T
 
-    # bands: 3 x observed max over 5 seeds x 2 constructions (header table)
-    BAND_W = 2.08e-4
-    BAND_L = 2.28e-5
+    # bands: 3 x observed max over 5 seeds x 2 constructions (header table). Re-measured
+    # 2026-12-31 after the heating comfort reference moved to Tmax: max |dW| = 7.711e-5,
+    # max |dλ|_2 = 8.394e-6, with the centralized solve at tight SOCP tolerances (below).
+    BAND_W = 2.32e-4
+    BAND_L = 2.52e-5
+    # At the default SOCP tol_gap (1e-8) the warmer heat pump leaves the interior-point
+    # iterate with a cone residual of 2.7e-7..5.3e-7 on 5 of the 10 cases, just above the
+    # exactness gate's 2e-7 floor; at 1e-10 every case certifies with residual <= 2.5e-8
+    # (an exact relaxation, not slack). Same tight centralized optimizer as the other
+    # crossval items (test_actor_objective.jl, test_device_traits.jl).
+    cent_opt = select_optimizer(TSODSO.SOCP(); tol_gap_abs = 1e-10, tol_gap_rel = 1e-10)
 
     pdc(seed) = Float64[
         TwoBusFixtures.LOAD_SCALE_2BUS * p for
@@ -634,6 +650,7 @@ end
             T = T,
             λ₀ = F.SWING,
             allow_export = true,
+            optimizer = cent_opt,
         )
         dl = extract_dlmp(ctx; bus = 2, T = T)
         res = solve_admm(

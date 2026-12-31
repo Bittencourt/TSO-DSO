@@ -16,25 +16,25 @@
 # (2R2C lineage: Kircher / Bacher-Madsen RC models -- cited at MEDIUM bibliographic confidence.)
 
 # MEASUREMENT-BEFORE-GOLDEN: the centralized-vs-ADMM crossval bands below were MEASURED
-# (2026-11-02) on the HeatPump-only two-bus fixture (`TwoBusFixtures.two_bus_feeder`, T = 24,
+# (2026-11-02; re-measured 2026-12-31 after the heating comfort reference moved to Tmax) on the HeatPump-only two-bus fixture (`TwoBusFixtures.two_bus_feeder`, T = 24,
 # rho = RHO_2BUS, SWING price lambda0 = 1 (hours 18..24, 1..4) | 12 (hours 5..8) | 4 (else), pu power
 # Pmax = 0.02, 2R2C (a_ie, a_ia, a_me, a_ma) = (0.1, 0.05, 0.05, 0.02), beta = 30, comfort band
 # 19..23, envelope band 5..35, Tin0 = 21, Tem0 = 20, b = 0.05, Tout = 5 + 4 sin(2 pi (t-9)/24),
 # COP[t] = 3 + 0.05 (Tout[t] - 5), aggregator phi = 0.90) across 5 seeds, `solve_welfare` (SOCP, default
 # optimizer, reactive balance live) vs `solve_admm` (DEFAULT reactive mode = LIVE because the
 # HeatPump is a flexible load; every run converges in iters = 2, dispatch is genuine: p hits Pmax,
-# Tin touches the 19 lower band):
+# Tin rises toward the 23 upper band, max ~22.975):
 #
-#   seed        |dWelfare|    |dLambda|_2 (T=24)   |dMu_q|_2 (T=24)    (|lambda_c|_2 ~ 27.04, |mu_c|_2 ~ 4e-4..6e-4)
-#   20260719    3.993e-5      5.129e-6             2.484e-6
-#   20260720    4.925e-5      5.082e-6             2.462e-6
-#   20260721    2.734e-5      2.928e-6             1.418e-6
-#   20260722    4.625e-5      4.652e-6             2.253e-6
-#   20260723    2.832e-5      3.001e-6             1.453e-6
-#   max         4.925e-5      5.129e-6             2.484e-6
+#   seed        |dWelfare|    |dLambda|_2 (T=24)   |dMu_q|_2 (T=24)    (|lambda_c|_2 ~ 27.04, |mu_c|_2 ~ 5e-4..7.5e-4)
+#   20260719    6.256e-5      1.403e-5             6.795e-6
+#   20260720    7.764e-5      9.808e-6             4.751e-6
+#   20260721    4.491e-5      1.029e-5             4.985e-6
+#   20260722    6.541e-5      1.108e-5             5.369e-6
+#   20260723    4.178e-5      1.036e-5             5.016e-6
+#   max         7.764e-5      1.403e-5             6.795e-6
 #
 # The bands are PINNED AT those observed maxima (rounded UP to 4 significant digits, never padded
-# to a round number): welfare atol 4.926e-5; lambda ||.||_2 atol 5.130e-6; mu_q ||.||_2 atol 2.485e-6.
+# to a round number): welfare atol 7.765e-5; lambda ||.||_2 atol 1.404e-5; mu_q ||.||_2 atol 6.796e-6.
 
 @testitem "heatpump: HeatPump constructor guards reject physics / stability violations" tags =
     [:heatpump] begin
@@ -266,6 +266,54 @@ end
     @test !(value(rn.vars.Tin[T + 1]) ≈ Tin0 && value(rn.vars.Tem[T + 1]) ≈ Tem0)
 end
 
+@testitem "heatpump: comfort is referenced to the warm band edge (heats when free, preheats before a price peak)" tags =
+    [:heatpump] begin
+    using TSODSO, JuMP
+
+    # Regression for the heating comfort reference: U = -(b/2) Σ (Tin - Tmax)². With the old
+    # cooling-style reference (Tin - Tmin)², free energy left the room at Tmin and a price
+    # peak never induced preheating.
+    T = 6
+    function solve_hp(prices)
+        hp = TSODSO.HeatPump(
+            2,
+            0.1,
+            0.05,
+            0.05,
+            0.02,
+            1.0,
+            19.0,
+            23.0,
+            10.0,
+            35.0,
+            19.5,
+            18.0,
+            1.0,
+            1.0,
+            fill(5.0, T),
+            fill(3.0, T),
+        )
+        model = Model(TSODSO.select_optimizer(TSODSO.QP()))
+        ctx = TSODSO.ModelContext(model)
+        res = TSODSO.contribute!(hp, ctx; T = T)
+        @objective(model, Max, res.utility + sum(prices[t] * res.p_inject[t] for t in 1:T))
+        TSODSO.assert_solved!(model; dual = true, allow_local = false)
+        return res
+    end
+
+    # Free energy: comfort alone drives the room warm (well above the cold edge Tmin = 19).
+    free = solve_hp(zeros(T))
+    @test sum(value(free.vars.Tin[t]) for t in 2:(T + 1)) / T > 22.0
+
+    # Cheap hours 1-3, expensive hours 4-6: the pump shifts its draw ahead of the peak.
+    peak = solve_hp([0.1, 0.1, 0.1, 20.0, 20.0, 20.0])
+    pre = sum(value(peak.vars.p[t]) for t in 1:3)
+    during = sum(value(peak.vars.p[t]) for t in 4:6)
+    @info "heatpump preheat regression" pre during Tin_before_peak = value(peak.vars.Tin[4])
+    @test pre > during + 1e-6
+    @test value(peak.vars.Tin[4]) > 19.5   # the room was preheated above its start
+end
+
 @testitem "heatpump: Tout / COP shorter than the horizon throw at contribute!" tags =
     [:heatpump] begin
     using TSODSO, JuMP
@@ -453,7 +501,7 @@ end
         return [TSODSO.Aggregator(2, 0.90, [hp], Pdc)]
     end
 
-    band_W, band_λ, band_μ = 4.926e-5, 5.130e-6, 2.485e-6
+    band_W, band_λ, band_μ = 7.765e-5, 1.404e-5, 6.796e-6
 
     for k in 0:4
         seed = TwoBusFixtures.SEED_2BUS + k
