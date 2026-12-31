@@ -294,8 +294,11 @@ hl = only(filter(r -> r.fixture == "ieee8500" && r.density == 1.0, sweep_rows))
 #
 # The wall now sits **between density 0.1 and 0.25 at T = 24**. The original sweep's OOM kills at T = 24 were in a
 # combined centralized+ADMM process; its density 0.1 T = 10 point fit (live-monitored anon-rss "~5.9GB", unit
-# not recorded, see section 3). **What consumes the memory inside `solve_admm` is not established by the
-# measurements below.** Two kinds of figure were measured, with different metrics:
+# not recorded, see section 3). **What consumes the memory inside `solve_admm` was not established by the
+# measurements below when they were taken — the later staged attribution ("Memory attribution of the
+# `solve_admm` loop" below) now splits it at T = 10 and records honestly what stayed
+# unmeasurable at T = 24; the rest of this section is kept as the original state it was measured in.**
+# Two kinds of figure were measured, with different metrics:
 #
 # - **Staged profile (VmRSS between stages).** The profile of the SAME fixture and point (`memory_profile.csv`
 #   rows with `fixture = ieee8500`, density 0.1, T = 10, written by run `p35-prof-ieee8500-s3` in
@@ -311,10 +314,11 @@ hl = only(filter(r -> r.fixture == "ieee8500" && r.density == 1.0, sweep_rows))
 #   iterations, and the final `check_exact = true` consolidation.
 #
 # One DSO build plus its first solve therefore accounts for about a quarter of the T = 10 loop's peak
-# growth. The remainder (about 3.4 GiB) is **unattributed**: it was not split between AgrOpt construction,
-# their solves, per-iteration state and the final consolidation, and no single dominant consumer is
-# established by this profile. That the remainder is mostly per-hour DSO solver state retained across the
-# ADMM loop is a **hypothesis**, not a measurement. The only scaling statement the data support is that the
+# growth. The remainder (about 3.4 GiB) was **unattributed** when this section was written; the later
+# staged attribution below now splits it (headline at T = 10: the 122 AgrOpt builds and the first iterate's
+# retained state dominate). The guess recorded below — that the remainder is mostly per-hour DSO solver state
+# retained across the ADMM loop — was a **hypothesis**, not a measurement, and the later isolated
+# measurement did NOT confirm it as the dominant mechanism (see below). The only scaling statement the data support is that the
 # loop delta grows roughly linearly in T (one pair of points, T = 10 and T = 24, at density 0.1); scaling in
 # the number of nodes was not measured, because only density 0.1 completed at T = 24. (The same CSV also
 # keeps an earlier profile with `fixture = ieee8500-mv`, the profiler's default, which measured 0.14 / 0.42
@@ -398,3 +402,848 @@ hl = only(filter(r -> r.fixture == "ieee8500" && r.density == 1.0, sweep_rows))
 # `results/ieee8500_benchmark/density_sweep.csv`; run one density at a time on IEEE-8500-scale
 # fixtures specifically, per the mid-run-crash discovery noted above. The `journalctl -k` record of every OOM
 # is kept alongside the sweep results.
+
+# ## Memory attribution of the `solve_admm` loop
+#
+# *(Appended 2026-10-24. Extends the "Post-refactor measured results" section above: the ~3.4 GiB that
+# section left unattributed at T = 10 is now split by instrumented staged runs, and the per-hour DSO
+# solver-state wording is resolved by an isolated measurement. Every figure below names its source:
+# `results/ieee8500_benchmark/memory_attribution.csv` with the row key
+# (fixture, density, T, stage, name) — unless another file is named. The two measured points are
+# `fixture = ieee8500`, `density = 0.1`, `T = 10` and `T = 24`, the original sweep's boundary points.)*
+#
+# **Units.** All memory figures are binary: 1 GiB = 2^30 bytes = 2^20 KiB. Raw KiB come from
+# `/proc/self/status` (`VmRSS` instantaneous, `VmHWM` the whole-process high-water) and `/usr/bin/time`
+# MaxRSS; `Sys.maxrss()` readings are bytes; each converted value keeps its raw source in the CSV or the
+# `runs/` evidence files.
+#
+# **Method.** `scripts/profile_ieee8500_memory_attribution.jl` (committed this phase) measures ONE point
+# per process. First the RECONCILIATION ANCHOR: one full production `solve_admm` call with exactly the
+# original head-row arguments (`benchmark_ieee8500.jl`'s `run_admm_point`: ρ = 100, `allow_export = true`,
+# the library hybrid exactness gate, a 1200 s wall budget) wrapped in a `Sys.maxrss()` before/after delta —
+# always FIRST in the process, because maxrss is a monotonic whole-process high-water mark and a staged
+# build before it would zero the delta. Then GC'd staged components, each an ISOLATED measurement (this
+# project's Pitfall-8 rule — the stages are not arranged around any assumed mechanism): the DSO build
+# alone, the 122 AgrOpt builds alone, the first iterate's retained state (iterate 1 contains the DSO
+# model's first `optimize!` AND the first AGR solves), iterates 2..N retained, and the
+# consolidation/certify. Each component carries a stated measurement tolerance, max(0.05 GiB, 10 % of the
+# component) — allocator arena retention and the anchor-warmed process context dominate the run-to-run
+# spread for this class of staged snapshot. Components are GC-RETAINED deltas; the anchor's maxrss delta
+# additionally includes solve CHURN, so observed − Σ components is reported as an explicit RESIDUAL
+# (tolerance: quadrature sum of the component tolerances) — never forced onto a mechanism. Two provenance
+# details: the bounded iteration block splits `_admm_iterate!` into a 1-iteration call plus an (N−1)
+# continuation, resetting only the residual ledger's sequential-`k` bookkeeping between them (the solve
+# statements are the exact production sequence), so the staged certify evidence row's `iterations = 7`
+# undercounts the logical count by one — the production number of record is the anchor row's
+# `iterations = 8`; and the bounded N is the anchor's own observed production iteration count.
+#
+# **T = 10, density 0.1 (row keys fixture=ieee8500, density=0.1, T=10; run `p39-attr-d0.1-T10` in
+# `point_resources.csv`, 14 m 59 s process, MaxRSS 5,969,080 KiB = 5.69 GiB, `runs/p39-attr-d0.1-T10.time`).**
+# The anchor reproduced the original sweep's refusal exactly: `anchor_after` row, status `ERROR:CertificateError`,
+# iterations = 8, the same hybrid ratio 568.9541645248668 that `density_sweep.csv` /
+# `hybrid_diagnostic.csv` record for `p35-head-d0.1-T10` / `p35-diag-d0.1-T10` — a genuine gate refusal,
+# recorded as evidence, never loosened. Its observed maxrss delta is **4.339 GiB** (row `anchor_after`,
+# `gib` column; anchor time 425 s; process peak 5.623 GiB). The original sweep measured this same point's loop delta
+# as 4.56 GiB (4,672.8 MiB, `density_sweep.csv` `p35-head-d0.1-T10`) and peak 5.92 GiB
+# (6,205,808 KiB, `point_resources.csv`): the re-measurement sits ~5 % below both, within the combined
+# run-to-run/host uncertainty of the two measurements. The staged components (stage-9 rows):
+#
+# | component (`memory_attribution.csv` stage-9 row) | GiB | tolerance | source rows (stage) |
+# |---|---|---|---|
+# | `comp_dso_build` | +0.408 | ±0.05 | `pre_staged_gc` → `build_dso_opt` (2) |
+# | `comp_agr_builds` | +1.724 | ±0.172 | `build_dso_opt` → `after_agr_opts` (2) |
+# | `comp_first_iter_retained` | +1.370 | ±0.137 | `iter_before_gc` → `after_first_optimize_gc` (3-4) |
+# | `comp_iter_retained` | +0.318 | ±0.05 | `after_first_optimize_gc` → `iter_after_gc` (4) |
+# | `comp_certify` | −0.100 | ±0.05 | `iter_after_gc` → `after_certify_gc` (5) |
+# | Σ components | +3.720 | ±0.237 | `reconciliation:components_total` |
+# | **residual** | **+0.620** | ±0.237 | `residual` (9) |
+#
+# The residual (observed 4.339 − Σ 3.720) is ~14 % of the observed delta and is honestly composed of what
+# the staged snapshots structurally exclude: solve churn the GC'd snapshots don't retain, allocator
+# retention, and the anchor-warmed process context. This is a documented honest residual — the outcome
+# class the project's honesty policy accepts — not a fit forced onto the components.
+#
+# **What the measurements NAME at T = 10 (replacing the earlier hypothesis):** the previously
+# unattributed ~3.4 GiB is dominated by the 122 per-aggregator model builds (+1.724 GiB) and the first
+# iterate's retained state (+1.370 GiB — the DSO model's first `optimize!` plus the 122 first AGR solves
+# plus the consensus state; the earlier "+0.89 GiB first optimize" figure was the DSO model alone,
+# measured before any AGR solve existed). The isolated stage-4 test measured the per-hour DSO solver
+# state candidate — retained growth across iterates 2..8 — at **+0.318 GiB total, ≈ 0.045 GiB per
+# iteration**: an order of magnitude below the build and first-iterate components. The earlier
+# hypothesis that the growth is mostly per-hour DSO solver state retained across the loop is therefore
+# NOT what the isolated measurement shows at T = 10, and is recorded as refuted-as-dominant (it exists,
+# it is just small). The consolidation/certify component is ≈ 0 (−0.100 GiB net retained): no large
+# retained consolidation state.
+#
+# **What scales with T (measured, not hypothesized):** the models themselves. The reduced build-only run
+# at T = 24 (`p39-attr-d0.1-T24-s2`, stage-2 rows) measured `build_dso_opt` +0.922 GiB and the 122 AgrOpt
+# builds +4.024 GiB — 2.26× and 2.33× their T = 10 values for T going 10 → 24 (2.4×), i.e. the build
+# components are ~linear in T because each of the 123 JuMP models is ~linear in T. The T = 24 process
+# peaked at 6,366,664 KiB = 6.07 GiB with builds ALONE — before any solve — which is the quantitative
+# bridge to the original sweep's 11.52 GiB full-solve peak (builds + first-solve retained state + loop churn).
+#
+# **T = 24, density 0.1: loop attribution honestly NOT ESTABLISHED — the full run was earlyoom-killed.**
+# The full staged run (`p39-attr-d0.1-T24`) was SIGTERM'd by earlyoom during the ANCHOR itself (row
+# `anchor_earlyoom_killed`, a post-run evidence repair recorded out-of-process because the process died;
+# `runs/p39-attr-d0.1-T24.oom_earlyoom`: two SIGTERMs at 06:19:20/06:19:30, VmRSS 5950/5885 MiB at kill;
+# MaxRSS 7,820,096 KiB = 7.46 GiB, `runs/p39-attr-d0.1-T24.time`). The host state at launch explains it:
+# 6,307 MiB available with 10,057 MiB swap already used (`runs/p39-attr-d0.1-T24.free_before`), versus
+# ~10.3 GiB available / 1.5 GiB swap when the original sweep measured this point successfully (11.52 GiB peak,
+# 10.17 GiB loop delta — those original figures REMAIN the standing T = 24 observations). Per this file's
+# own protocol ("one attempt per ladder step; no retry after a kill", section 5) the full point was not
+# retried; one REDUCED build-only attempt (`--stage 2`, no anchor/loop/certify) completed and is the
+# source of the T = 24 build numbers above. The stage-1 rows for T = 24 in the CSV come from that
+# reduced run (the killed run's load-stage rows share the same keys and were upsert-replaced); the T = 24
+# stage-9 `residual` row records the non-attribution status. What the T = 10 attribution predicts for a
+# future, quieter-host T = 24 run — builds ~4.95 GiB, first iterate ~3.3 GiB if it scales like the
+# builds, per-iterate retention small — is inference, NOT measurement, and is labelled as such.
+#
+# **Cross-check against the earlier profiler (+0.41 vs +0.23 GiB DSO build).** The earlier staged
+# profile (`memory_profile.csv`, fixture=ieee8500, density 0.1, T = 10; runs `p35-prof-ieee8500-s2`/
+# `-s3` in `point_resources.csv`) measured `build_dso_opt` at +0.23 GiB (1,102,128 → 1,340,200 KiB) and
+# the first `optimize!` at +0.89 GiB. This harness's staged DSO build measures +0.408 GiB on the same
+# fixture/point. The build arguments are the same — `build_dso_opt`'s own defaults are already
+# `ConvexBranchFlow` and the context-sensitive LIVE reactive resolution, and both runs use the same seed
+# and population — so the difference is process context: the staged build runs AFTER the anchor's full
+# solve in the same process (warm JuMP/solver runtime, allocator arenas that survive `GC.gc()` +
+# `malloc_trim`). The 0.18 GiB gap exceeds the component's ±0.05 GiB tolerance and is absorbed by the
+# residual's story; read the two numbers as the same component under two contexts, not as a build
+# regression. For the same reason the T = 10 component table above is measured in an anchor-warmed
+# process and carries its tolerances for exactly this class of context noise.
+#
+# **What this section does NOT establish.** No T = 24 loop attribution (earlyoom; the original whole-call
+# figures stand, unsplit). No scaling exponent in T (two points, and the second is build-only). No
+# per-stage churn split (would need allocation-site profiling — out of scope). No memory mitigation was
+# adopted or evaluated: the two dominant components are the 123 JuMP models themselves (DSO + 122
+# AgrOpt) and their first solves — the models must exist to run the algorithm at all, so nothing here
+# identifies a dominant REMOVABLE retained consumer, and no consumer was shown to make a bit-identical
+# mitigation possible.
+#
+# **Reproducing this (one point per process; expect ~15 min at T = 10 on this host):**
+#
+# ```
+# julia --project=. scripts/profile_ieee8500_memory_attribution.jl --fixture ieee8500 --density 0.1 --t-horizon 10
+# julia --project=. scripts/profile_ieee8500_memory_attribution.jl --fixture ieee8500 --density 0.1 --t-horizon 24 --stage 2
+# ```
+#
+# Each invocation upserts its own `(fixture, density, T, stage, name)` rows into
+# `results/ieee8500_benchmark/memory_attribution.csv` (`cols = :union`; re-runs replace their own rows,
+# never drop others) and re-writes the CSV after every stage report, so a kill keeps the evidence rows
+# captured before it. The full T = 24 point needs a host with ~12 GiB genuinely available at launch;
+# on this 15.5 GiB host that means closing other work first — and if earlyoom kills it anyway, the kill
+# is the recorded outcome.
+
+# ## Headline measurement and go/no-go
+#
+# *(Appended 2026-11-05. Records the go/no-go decision for the `ieee8500` headline point (density
+# 0.1, ADMM only, T = 24) and the measured T = 10 point run through `Scenario`. Older text above is
+# kept as history. Where it disagrees with this section, the supersession notes at the end of this
+# section say which statement stands. Nothing above was edited.)*
+#
+# **Units.** All memory figures are binary: 1 GiB = 2^30 bytes = 1,048,576 KiB. The raw KiB value
+# (called kB in the CSV headers, as `/proc` and `/usr/bin/time` name it) is printed beside every GiB
+# value.
+#
+# **Method.** Every number in this section is computed below from committed rows in four files under
+# `results/ieee8500_benchmark/`:
+# - `scenario_table.csv`: the `recorded_no_go` row and the `measured` row;
+# - `memory_attribution.csv`: row key (fixture, density, T, stage, name);
+# - `point_resources.csv`: wrapper rows by `run_label`;
+# - `density_sweep.csv`: the earlier harness comparators.
+#
+# Hand-typed results are not used. The few figures quoted in the prose are old labels that this
+# section corrects. The files are read with `Base` only. `memory_attribution.csv` and
+# `density_sweep.csv` carry quoted free text in columns that are not last, so a split on commas
+# limited to the column count is not enough. The reader below is therefore a small quote-aware
+# splitter, and it checks the field count of every row against the header.
+
+function hm_split_csv_line(ln::AbstractString)
+    fields = String[]
+    buf = IOBuffer()
+    inq = false
+    chars = collect(ln)
+    i = 1
+    while i <= length(chars)
+        c = chars[i]
+        if inq && c == '"' && i < length(chars) && chars[i + 1] == '"'
+            print(buf, '"')
+            i += 1
+        elseif c == '"'
+            inq = !inq
+        elseif c == ',' && !inq
+            push!(fields, String(take!(buf)))
+        else
+            print(buf, c)
+        end
+        i += 1
+    end
+    push!(fields, String(take!(buf)))
+    return fields
+end
+
+function hm_read_rows(file)
+    path = joinpath(pkgdir(TSODSO), "results", "ieee8500_benchmark", file)
+    lines = filter(!isempty, readlines(path))
+    header = strip.(hm_split_csv_line(first(lines)))
+    return map(lines[2:end]) do ln
+        f = hm_split_csv_line(ln)
+        length(f) == length(header) ||
+            error("$file: a row has $(length(f)) fields, the header has $(length(header))")
+        Dict(String(h) => String(strip(v)) for (h, v) in zip(header, f))
+    end
+end
+
+hm_num(s) = (v = tryparse(Float64, s); v === nothing ? NaN : v)
+hm_gib(kb) = kb / 1024^2
+## Same pattern as the script's parser (it accepts exponent notation such as 1.2e3).
+hm_ratio(msg) = (
+    m = match(r"worst gap/\(atol_b\+rtol·\|cone\|\)=([0-9.eE+-]+)", msg);
+    m === nothing ? NaN : something(tryparse(Float64, m[1]), NaN)
+)
+
+hm_scn = hm_read_rows("scenario_table.csv")
+hm_res = hm_read_rows("point_resources.csv")
+hm_attr = hm_read_rows("memory_attribution.csv")
+hm_sweep = hm_read_rows("density_sweep.csv")
+hm_wrappers(label) = filter(r -> r["run_label"] == label, hm_res)
+hm_attr_at(T) = filter(
+    r -> r["fixture"] == "ieee8500" && hm_num(r["density"]) == 0.1 && r["T"] == T,
+    hm_attr,
+)
+hm_attr_row(rows, stage, name) =
+    only(filter(r -> r["stage"] == stage && r["name"] == name, rows))
+hm_nogo = only(filter(r -> r["row_kind"] == "recorded_no_go", hm_scn))
+hm_attr24 = hm_attr_at("24")
+println(
+    "rows read: scenario_table ",
+    length(hm_scn),
+    ", point_resources ",
+    length(hm_res),
+    ", memory_attribution ",
+    length(hm_attr),
+    ", density_sweep ",
+    length(hm_sweep),
+)
+
+# ### The decision and its threshold
+#
+# The headline point was to be a GO if its peak resident memory stayed below the threshold recorded
+# in the `recorded_no_go` row. The point is not re-run for this decision. Two independent
+# observations of its peak exist:
+# - the in-process high-water mark (`VmHWM`) of the earlier attribution run, the maximum over the
+#   `memory_attribution.csv` rows with fixture `ieee8500`, density 0.1 and T 24;
+# - the wrapper's `/usr/bin/time` MaxRSS of the earlier full-solve run, `point_resources.csv` row
+#   `p35-head-d0.1-T24`.
+#
+# The check below also confirms that the committed decision row matches these sources.
+
+hm_threshold_gib = hm_num(hm_nogo["threshold_gib"])
+hm_hwm_kb = maximum(parse(Int, r["VmHWM_kB"]) for r in hm_attr24 if !isempty(r["VmHWM_kB"]))
+hm_head24 = only(hm_wrappers("p35-head-d0.1-T24"))
+hm_maxrss_kb = parse(Int, hm_head24["peak_rss_kb"])
+@assert hm_num(hm_nogo["vmhwm_kb"]) == hm_hwm_kb
+@assert hm_num(hm_nogo["p35_maxrss_kb"]) == hm_maxrss_kb
+## GO needs the point's peak below the threshold, so the LARGER observed peak decides, and a
+## peak equal to the threshold is a NO-GO.
+hm_verdict =
+    max(hm_gib(hm_hwm_kb), hm_gib(hm_maxrss_kb)) >= hm_threshold_gib ? "NO-GO" : "GO"
+@assert (hm_verdict == "NO-GO") == (hm_nogo["status"] == "memory_infeasible")
+@printf("GO threshold (recorded_no_go row):           %.1f GiB\n", hm_threshold_gib)
+@printf(
+    "in-process peak VmHWM (memory_attribution):   %d kB = %.3f GiB\n",
+    hm_hwm_kb,
+    hm_gib(hm_hwm_kb)
+)
+@printf(
+    "wrapper MaxRSS (p35-head-d0.1-T24, rc %s):     %d kB = %.3f GiB\n",
+    hm_head24["rc"],
+    hm_maxrss_kb,
+    hm_gib(hm_maxrss_kb)
+)
+println("verdict: ", hm_verdict, " (recorded status: ", hm_nogo["status"], ")")
+
+# **What the verdict means.** NO-GO is a threshold verdict: the larger observed peak is above the
+# GO threshold, so the headline point is not declared feasible on this host. The
+# check above asserts that this recomputed verdict agrees with the status recorded in the row. It does **not** mean the
+# point cannot run. The next subsection shows that it completed on this host, and states the
+# conditions under which it did.
+
+# ### The lower-bounded requirement
+#
+# Two quantities bound what the point needs, and they are of different kinds:
+# - **B1 is a measured lower bound.** The point's peak resident set is at least the larger of the
+#   two observed peaks. B1 uses measured numbers only.
+# - **B2 is an estimate, not a bound.** B2 = B1 + 12 percent of the host's total memory. The
+#   12 percent comes from this host's earlyoom configuration: it sends SIGTERM when available
+#   memory and free swap both fall to 12 percent. B2 is the available memory the process needs so
+#   that the host stays above that limit at the peak without relying on swap. It depends on the
+#   earlyoom setting, and the swap condition makes it inexact.
+#
+# The host total in B2 comes from the measurement host's evidence (a `free -m` snapshot the wrapper
+# saved), never from the machine that derives the row or builds this page.
+#
+# The requirement is on **MemAvailable at the peak**, not on installed RAM. The page cache, the
+# operating system and every other process share the same physical memory.
+
+hm_b1_kb = max(hm_hwm_kb, hm_maxrss_kb)
+hm_b1_gib = hm_gib(hm_b1_kb)
+@assert isapprox(hm_b1_gib, hm_num(hm_nogo["b1_gib"]); rtol = 1e-12)
+hm_b2_gib = hm_num(hm_nogo["b2_gib_estimate"])
+## B2's host total is the measurement host's evidence, not the machine that builds this page: the
+## `free -m` total of the attribution run of this point (whose earlyoom log gives the 12 percent).
+## B2 is recomputed from it here and checked against the row.
+function hm_free_total_mib(label)
+    fb = joinpath(
+        pkgdir(TSODSO),
+        "results",
+        "ieee8500_benchmark",
+        "runs",
+        label * ".free_before",
+    )
+    return parse(Int, split(only(filter(l -> startswith(l, "Mem:"), readlines(fb))))[2])
+end
+hm_host_label = "p39-attr-d0.1-T24"
+hm_host_mib = hm_free_total_mib(hm_host_label)
+hm_b2_calc = hm_b1_gib + 0.12 * hm_host_mib / 1024
+@assert isapprox(hm_b2_calc, hm_b2_gib; rtol = 1e-9)
+@printf("B1 (measured lower bound): %d kB = %.3f GiB\n", hm_b1_kb, hm_b1_gib)
+@printf(
+    "B2 (estimate, earlyoom-dependent): %.3f GiB = B1 + 0.12 x %d MiB = %.3f GiB host total (free -m, %s)\n",
+    hm_b2_calc,
+    hm_host_mib,
+    hm_host_mib / 1024,
+    hm_host_label
+)
+## The total `free -m` reported was not constant across the runs on this host; both are printed.
+for lbl in ("p35-head-d0.1-T24", "p46-scn-ieee8500-d10-T10")
+    @printf("  free -m total at %s: %d MiB\n", lbl, hm_free_total_mib(lbl))
+end
+
+# **Counter-fact, stated with the bound.** The point completed on this host twice:
+# - the earlier full-solve run `p35-head-d0.1-T24`;
+# - the earlier attribution run, whose `anchor_after` row records a full production solve.
+#
+# The full-solve run started with less available memory than B1. MemAvailable already counts the
+# page cache the kernel can reclaim, so the rest of its peak came from memory released during the
+# run: swap-out of other pages, or other processes freeing memory. The wrapper did not measure
+# which. The neighbouring point at density 0.25 was killed by earlyoom at its measured peak. The
+# rows (the asserts keep these statements tied to them):
+
+hm_anchor24 = hm_attr_row(hm_attr24, "1", "anchor_after")
+hm_kill25 = only(hm_wrappers("p35-head-d0.25-T24"))
+@assert hm_head24["rc"] == "0"
+@assert hm_num(hm_head24["mem_avail_before_mb"]) / 1024 < hm_b1_gib
+## "Ran to the end": at least one iteration, and not stopped by the wall-clock budget.
+@assert parse(Int, hm_anchor24["anchor_iters"]) > 0 &&
+        !occursin("budget", lowercase(hm_anchor24["anchor_status"]))
+@assert hm_kill25["oom_source"] == "earlyoom"
+@printf(
+    "p35-head-d0.1-T24:  rc %s, MemAvailable before launch %s MiB = %.3f GiB (B1 = %.3f GiB)\n",
+    hm_head24["rc"],
+    hm_head24["mem_avail_before_mb"],
+    hm_num(hm_head24["mem_avail_before_mb"]) / 1024,
+    hm_b1_gib
+)
+@printf(
+    "attribution anchor_after (T 24): %s after %s iterations, loop delta %.4f GiB, gap ratio %.2f\n",
+    hm_anchor24["anchor_status"],
+    hm_anchor24["anchor_iters"],
+    hm_num(hm_anchor24["anchor_delta_gib"]),
+    hm_ratio(hm_anchor24["note"])
+)
+@printf(
+    "p35-head-d0.25-T24: rc %s, oom_source %s, MaxRSS %s kB = %.3f GiB\n",
+    hm_kill25["rc"],
+    hm_kill25["oom_source"],
+    hm_kill25["peak_rss_kb"],
+    hm_gib(hm_num(hm_kill25["peak_rss_kb"]))
+)
+
+# What the T = 24 peak is made of: the staged components of the earlier attribution run
+# (stage-9 `reconciliation:` rows, `gib` column):
+
+function hm_print_components(rows)
+    for (name, what) in (
+        ("comp_agr_builds", "122 AgrOpt builds"),
+        ("comp_dso_build", "DSO build"),
+        ("comp_first_iter_retained", "first iterate retained"),
+        ("comp_iter_retained", "later iterates retained"),
+    )
+        r = hm_attr_row(rows, "9", "reconciliation:" * name)
+        @printf("  %-26s %-25s %.3f GiB\n", name, what, hm_num(r["gib"]))
+    end
+end
+hm_print_components(hm_attr24)
+
+# No memory lever is claimed. The two largest components are the JuMP models themselves and their
+# first solves, and the algorithm cannot run without them. Possible levers, such as splitting the DSO
+# model by hour or pooling solver state, are future work, unmeasured here.
+
+# ### The Scenario-path measured table at T = 10
+#
+# The largest point measured as feasible earlier, `ieee8500` at density 0.1 and T = 10, was run
+# through the `Scenario` path: first on 2026-11-05, then re-run on 2026-11-06 with the
+# corrected script. The row below is the latest final row of its key, which as of 2026-11-06 is
+# the re-run (attempt 3 in the wrapper rows further down). It used the population selector
+# `:default_10pct`, the ADMM strategy, and `scripts/ieee8500_scenario_point.jl` under the
+# per-point wrapper. The script times four steps
+# separately: materialize, build, solve (the ADMM loop) and certify. It reads `VmHWM` after each
+# step. The run's status is its measured outcome: a refusal, a convergence error, a budget exit, a
+# pre-flight refusal or a killed run is printed as such and is not retuned. The six numbers are
+# size, build time, solve time, iterations, peak memory and the exactness verdict.
+#
+# **The times include compilation.** The point runs in one cold Julia process with no warm-up, so
+# each phase time includes the first-call compilation of JuMP, MathOptInterface, Clarabel and the
+# package's own kernels. Where the row records it, the compilation part of each phase and its share
+# of the four phase times are printed beside them.
+
+hm_label = "p46-scn-ieee8500-d10-T10"
+# The intended row is selected by its full key (row kind, feeder, population, T, strategy, seed,
+# run label). A key holds at most one final row and at most one transient row (`started` or
+# `preflight_refused` or `crashed:<Type>`, which never displaces a final row). The final row is the
+# measurement; a transient row beside it is a later attempt that did not finish, and it is printed
+# as such.
+hm_is_transient(status) =
+    status in ("started", "preflight_refused") || startswith(status, "crashed:")
+hm_meas_all = filter(
+    r ->
+        r["row_kind"] == "measured" &&
+        r["feeder"] == "ieee8500" &&
+        r["population"] == "default_10pct" &&
+        r["T"] == "10" &&
+        r["strategy"] == "ADMM" &&
+        r["seed"] == "1" &&
+        r["run_label"] == hm_label,
+    hm_scn,
+)
+hm_meas_final = filter(r -> !hm_is_transient(r["status"]), hm_meas_all)
+hm_meas = isempty(hm_meas_final) ? hm_meas_all : hm_meas_final
+@assert length(hm_meas) <= 1
+for r in setdiff(hm_meas_all, hm_meas)
+    println("later attempt under the same key, not finished: status ", r["status"])
+end
+
+function hm_status_sentence(status)
+    status == "ok" && return "converged and certified exact; prices are reported."
+    status == "refused_certificate" &&
+        return "converged, then refused by the SOCP exactness " *
+               "certificate (CertificateError): prices are withheld. This refusal is the measured " *
+               "outcome and is accepted as is; no tolerance, tau, epsilon or floor was changed."
+    status == "convergence_error" &&
+        return "maxiter reached without consensus; no certificate was attempted."
+    status == "budget_exceeded" &&
+        return "stopped at the wall-clock cap before consensus; certify was skipped."
+    status == "preflight_refused" &&
+        return "refused by the MemAvailable pre-flight before " *
+               "anything was materialized: the host did not have the memory at launch."
+    status == "memory_infeasible_inprocess" &&
+        return "Julia raised OutOfMemoryError during the run: memory-infeasible in process, " *
+               "a measured outcome; the row records the high-water mark at that moment."
+    startswith(status, "crashed:") &&
+        return "raised a non-solver exception (misuse or a bug, named in the status and the " *
+               "note); this is not a measured outcome."
+    status == "started" &&
+        return "only the started row exists: the process died without raising (for example " *
+               "killed by a signal) before writing its final row; the wrapper row below (rc, " *
+               "oom_source) is the measured outcome."
+    startswith(status, "error:") &&
+        return "ended in a solver-layer error of the named type."
+    return "unrecognized status."
+end
+
+# The `heap_size_hint` column holds the effective hint in bytes (`Base.JLOptions().heap_size_hint`,
+# 0 = none). A non-numeric value is the legacy environment-variable text that the first version of
+# the script recorded; see the correction note below.
+function hm_heap_txt(s)
+    b = tryparse(Int, s)
+    b === nothing &&
+        return "$(s) (legacy environment-variable value, never applied: none in effect)"
+    b == 0 && return "none (no --heap-size-hint)"
+    return @sprintf("%d bytes = %.3f GiB (--heap-size-hint)", b, b / 1024^3)
+end
+
+# Every phase time includes first-call compilation (one cold process, no warm-up). Rows written
+# since 2026-11-06 carry the measured compilation time of each phase (`*_compile_s`); older rows do
+# not, and that is printed instead of a share.
+function hm_print_compile(r)
+    phases = ("materialize", "build", "solve", "certify")
+    cs = [hm_num(get(r, p * "_compile_s", "")) for p in phases]
+    ts = [hm_num(r[p * "_s"]) for p in phases]
+    if any(isnan, cs)
+        println(
+            "  compile: not recorded on this row (the compile columns were added on 2026-11-06); ",
+            "the times above include first-call compilation",
+        )
+    else
+        @printf(
+            "  compile: materialize %.2f s, build %.2f s, solve %.2f s, certify %.2f s; %.1f %% of the four phase times\n",
+            cs[1],
+            cs[2],
+            cs[3],
+            cs[4],
+            100 * sum(cs) / sum(ts)
+        )
+    end
+    return nothing
+end
+
+function hm_print_measured(rows, label)
+    if isempty(rows)
+        println("no measured row for run label $label: the point was not launched")
+        return nothing
+    end
+    r = only(rows)
+    println(
+        "run label ",
+        label,
+        ": feeder ",
+        r["feeder"],
+        ", population ",
+        r["population"],
+        ", T ",
+        r["T"],
+        ", strategy ",
+        r["strategy"],
+    )
+    @printf(
+        "  size:   %s buses, %s branches, %s load buses (feeder total, before sampling); %s aggregators (%s capacitor), %s AgrOpt models\n",
+        r["n_buses"],
+        r["n_branches"],
+        r["n_load_buses"],
+        r["n_aggregators"],
+        r["n_cap_aggregators"],
+        r["n_agr_models"]
+    )
+    @printf(
+        "          DSO %s vars / %s cons; AgrOpt (summed) %s vars / %s cons\n",
+        r["dso_vars"],
+        r["dso_cons"],
+        r["agr_vars"],
+        r["agr_cons"]
+    )
+    @printf("  build:  %.2f s\n", hm_num(r["build_s"]))
+    @printf("  solve:  %.2f s (ADMM loop)\n", hm_num(r["solve_s"]))
+    @printf("  iters:  %s\n", r["iters"])
+    @printf(
+        "  peak:   VmHWM %s kB = %.3f GiB; process MaxRSS %.3f GiB\n",
+        r["vmhwm_kb"],
+        hm_num(r["vmhwm_gib"]),
+        hm_num(r["maxrss_gib"])
+    )
+    @printf("  status: %s, gap ratio %.2f\n", r["status"], hm_num(r["gap_ratio"]))
+    @printf(
+        "  also:   materialize %.2f s, certify %.2f s\n",
+        hm_num(r["materialize_s"]),
+        hm_num(r["certify_s"])
+    )
+    hm_print_compile(r)
+    println(
+        "  provenance: seed ",
+        r["seed"],
+        " (population sub-seed ",
+        r["sub_seed_population"],
+        "), julia ",
+        r["julia_version"],
+        ", git ",
+        r["git_head"],
+        ", threads ",
+        r["threads"],
+        ", heap-size hint ",
+        hm_heap_txt(r["heap_size_hint"]),
+    )
+    println("  outcome: ", hm_status_sentence(r["status"]))
+    return nothing
+end
+hm_print_measured(hm_meas, hm_label)
+
+# **Correction (2026-11-06): the heap-size hint.** The measured row first committed on 2026-11-05
+# (attempt 2 below) recorded `heap_size_hint = 8G`. That value was copied from the environment
+# variable `JULIA_HEAP_SIZE_HINT`, which julia does not read, and the wrapper did not pass the
+# `--heap-size-hint` flag, so that run had **no** heap-size hint. The evidence is that run's
+# `/usr/bin/time` command line, which has no such flag. It is in git history, not in the working
+# tree, because the re-run below overwrote the label's `runs/` files:
+# `git show f60857e:results/ieee8500_benchmark/runs/p46-scn-ieee8500-d10-T10.time`. The script now
+# records the effective hint (`Base.JLOptions().heap_size_hint`, bytes, 0 = none), and the wrapper
+# passes the flag only when `HEAP_SIZE_HINT` is set.
+#
+# **Re-run (2026-11-06).** The measured row above is attempt 3, launched on 2026-11-06 with the
+# corrected script and `HEAP_SIZE_HINT=8G`, so julia ran with an applied `--heap-size-hint=8G`.
+# The provenance line above prints the row's effective hint, and the current `runs/` command line
+# is checked below. Its final row replaced attempt 2's under the same key. The `runs/` evidence
+# files of this label now belong to attempt 3; the 2026-11-05 copies (attempt 2's) are at commit
+# f60857e. The harness comparators in the path-divergence table below all ran without a hint.
+
+function hm_time_heap_flag(label)
+    tf = joinpath(pkgdir(TSODSO), "results", "ieee8500_benchmark", "runs", label * ".time")
+    isfile(tf) || return "no runs/$(label).time file"
+    cmd = filter(l -> occursin("Command being timed", l), readlines(tf))
+    isempty(cmd) && return "no command line in runs/$(label).time"
+    m = match(r"--heap-size-hint=(\S+)", only(cmd))
+    return m === nothing ? "no --heap-size-hint flag" : "--heap-size-hint=" * m[1]
+end
+println("runs/", hm_label, ".time command line: ", hm_time_heap_flag(hm_label))
+
+# **Wrapper rows and the pre-flight.** `point_resources.csv` is append-only. As of 2026-11-06 it
+# holds three rows for this label, printed below as attempts 1 to 3 (any further row is a later
+# launch of the same point):
+# - **Attempts 1 and 2 (2026-11-05).** Both were launched with the user's explicit approval at
+#   about 7.1 GiB MemAvailable, below the planned 8 GiB launch gate, which this host could not
+#   reach even after other work was closed. On that day the script read MemAvailable *after* Julia
+#   had started and loaded the package, so its reading was lower than the wrapper's pre-launch
+#   reading by the process's own startup and package-load footprint. Attempt 1 asked for 7 GiB at
+#   that point and was refused by the script's own gate, so nothing was materialized; its
+#   `preflight_refused` row was replaced by attempt 2's final row under the same key, and only its
+#   wrapper row remains. Attempt 2 lowered the in-script floor to 5.5 GiB, the post-load
+#   equivalent of the approved level, and ran with no heap-size hint in effect to a certificate
+#   refusal: 5 iterations and ratio 309.67, the same as attempt 3. Its row is no longer in the
+#   table; it is at commit f60857e (`git show f60857e:results/ieee8500_benchmark/scenario_table.csv`).
+# - **Attempt 3 (2026-11-06).** The re-run with the corrected script, which reads MemAvailable
+#   on its first lines, before any package load. The host again had less than 8 GiB available,
+#   and the user explicitly approved an in-script floor of 6.5 GiB for this launch, also below
+#   the planned 8 GiB gate. Julia ran with `--heap-size-hint=8G`. Its final row is the measured
+#   row above.
+#
+# The checks below tie these statements to the first three wrapper rows (the file is
+# append-only, so those rows do not change). The wrapper row whose MaxRSS equals the measured
+# row's VmHWM joins the measured row. The difference printed after it is the wrapper's pre-launch
+# reading minus the row's in-script reading. For a reading taken before package load it is only
+# the bare Julia runtime's startup, plus whatever else the host did in those seconds.
+#
+# **The 2026-11-05 package-load footprint no longer applies.** On 2026-11-05 the post-load reading
+# fell about 0.92 GiB short of the wrapper's reading, so the default 8 GiB in-script gate implied
+# about 8.9 GiB at launch on that day. Both figures were properties of the post-load pre-flight
+# that attempts 1 and 2 used; with the pre-load pre-flight they no longer apply. They cannot be
+# recomputed from the committed rows, because attempt 2's final row was replaced. That row's
+# in-script reading (6,455,204 kB, against the wrapper's 7,247 MiB, a difference of 965,724 kB) is
+# at commit f60857e.
+
+hm_hist = hm_wrappers(hm_label)
+@assert length(hm_hist) >= 3
+@assert [startswith(w["started_at"], "2026-11-05") for w in hm_hist[1:3]] == [true, true, false]
+@assert startswith(hm_hist[3]["started_at"], "2026-11-06")
+@assert [match(r"--min-mem-avail-gib ([0-9.]+)", w["args"])[1] for w in hm_hist[1:3]] == ["7", "5.5", "6.5"]
+
+function hm_print_wrappers(wrappers, rows)
+    for (k, w) in enumerate(wrappers)
+        m = match(r"--min-mem-avail-gib ([0-9.]+)", w["args"])
+        @printf(
+            "attempt %d (%s): in-script floor %s GiB; wrapper MemAvailable before %s MiB = %.3f GiB, swap used %s MiB; rc %s, MaxRSS %s kB = %.3f GiB, oom_source %s\n",
+            k,
+            w["started_at"],
+            m === nothing ? "8 (default)" : m[1],
+            w["mem_avail_before_mb"],
+            hm_num(w["mem_avail_before_mb"]) / 1024,
+            w["swap_used_before_mb"],
+            w["rc"],
+            w["peak_rss_kb"],
+            hm_gib(hm_num(w["peak_rss_kb"])),
+            w["oom_source"]
+        )
+    end
+    isempty(rows) && return nothing
+    r = only(rows)
+    ## The wrapper row that joins the measured row is the LAST one whose MaxRSS equals the row's
+    ## VmHWM. A later launch of the label that did not replace the measured row (for example a
+    ## refused pre-flight, kept beside it) is printed above but does not join it. A row without a
+    ## peak (`started`, `preflight_refused`) joins none, and neither does a row whose VmHWM differs
+    ## from the wrapper's MaxRSS; then the last wrapper row is named as the launch outcome.
+    vm = hm_num(r["vmhwm_kb"])
+    joined =
+        isnan(vm) ? empty(wrappers) : filter(w -> hm_num(w["peak_rss_kb"]) == vm, wrappers)
+    if isempty(joined)
+        if isempty(wrappers)
+            println("no wrapper row for this label")
+        else
+            lw = last(wrappers)
+            println(
+                "no wrapper row joins this row by peak; the last wrapper row (attempt ",
+                length(wrappers),
+                ", rc ",
+                lw["rc"],
+                ", oom_source ",
+                lw["oom_source"],
+                ") is the launch outcome",
+            )
+        end
+        return nothing
+    end
+    join_w = last(joined)
+    k_join = findlast(w -> w === join_w, wrappers)
+    footprint_kb =
+        hm_num(join_w["mem_avail_before_mb"]) * 1024 - hm_num(r["mem_avail_before_kb"])
+    pre_load = occursin("before any package load", r["note"])
+    when = pre_load ? "before package load" : "after package load"
+    what = pre_load ? "bare runtime startup" : "startup and package load"
+    @printf(
+        "the measured row joins attempt %d (started %s, MaxRSS = VmHWM = %s kB)\n",
+        k_join,
+        join_w["started_at"],
+        join_w["peak_rss_kb"]
+    )
+    @printf(
+        "in-script MemAvailable (measured row, read %s) %s kB = %.3f GiB; wrapper minus in-script reading (%s) %.0f kB = %.3f GiB\n",
+        when,
+        r["mem_avail_before_kb"],
+        hm_gib(hm_num(r["mem_avail_before_kb"])),
+        what,
+        footprint_kb,
+        hm_gib(footprint_kb)
+    )
+    @printf(
+        "with a reading taken %s, the default 8 GiB in-script gate implies about %.2f GiB MemAvailable at launch\n",
+        when,
+        8 + hm_gib(footprint_kb)
+    )
+    return nothing
+end
+hm_print_wrappers(hm_wrappers(hm_label), hm_meas)
+
+# ### Path-divergence label: not comparable 1:1 with the harness numbers
+#
+# These T = 10 numbers come from the `Scenario` path. The earlier T = 10 numbers come from the
+# benchmark harness (`scripts/benchmark_ieee8500.jl`). The two points have the same feeder, the
+# same sampling rule, the same density, the same ADMM knobs and the same exactness gate. They differ
+# in the following ways:
+#
+# | item | harness path | `Scenario` path |
+# |---|---|---|
+# | population seed | literal harness seed | sub-seed of `Scenario.seed` (the `sub_seed_population` column), so different house draws |
+# | bus sample | same rule, harness seed | same rule, sub-seed, so a different set of sampled buses |
+# | wall-clock cap | 1200 s | the library path has none; this script passes the harness's 1200 s and records it |
+# | certificate refusal | caught into a row | propagates in the library path; this script records it as a row |
+# | timing scope | one figure for build, loop and certify | separate materialize, build, solve and certify figures |
+# | compilation | included (cold process), not separated | included (cold process); the compile part is recorded per phase on rows since 2026-11-06 |
+# | process baseline | `GC.gc()` before ADMM | no forced collection |
+# | heap-size hint | none (the wrapper passed no `--heap-size-hint` flag) | the effective hint of the process, printed in the provenance line above: an applied `--heap-size-hint=8G` on the current row (attempt 3, 2026-11-06); none on the replaced 2026-11-05 row (attempt 2, see the correction note) |
+# | seed hashing | version-stable generator | `Base.hash`, so it depends on the Julia version (recorded) |
+#
+# If the two are compared, the reading is "same size and structure, different seed draws". The
+# harness comparators are printed below by row key. They are not a re-measurement of the row
+# above, and no difference between the two paths is computed.
+
+hm_h10 = only(
+    filter(r -> r["run_label"] == "p35-head-d0.1-T10" && r["solver"] == "admm", hm_sweep),
+)
+hm_a10 = hm_attr_row(hm_attr_at("10"), "1", "anchor_after")
+@printf(
+    "harness density_sweep.csv p35-head-d0.1-T10: %s, ADMM time %.1f s, gap ratio %.2f\n",
+    hm_h10["admm_status"],
+    hm_num(hm_h10["admm_time_s"]),
+    hm_ratio(hm_h10["admm_error_msg"])
+)
+@printf(
+    "harness memory_attribution.csv (ieee8500, 0.1, 10, 1, anchor_after): %s after %s iterations\n",
+    hm_a10["anchor_status"],
+    hm_a10["anchor_iters"]
+)
+function hm_print_harness_peaks(labels)
+    for lbl in labels
+        w = only(hm_wrappers(lbl))
+        @printf(
+            "harness point_resources.csv %s: MaxRSS %s kB = %.3f GiB\n",
+            lbl,
+            w["peak_rss_kb"],
+            hm_gib(hm_num(w["peak_rss_kb"]))
+        )
+    end
+end
+hm_print_harness_peaks(("p35-head-d0.1-T10", "p39-attr-d0.1-T10"))
+
+# ### Supersession notes
+#
+# These notes correct statements in the older text above. The older text itself is not edited.
+#
+# - **The T = 24 loop attribution now exists.** The earlier attribution section says the T = 24
+#   loop attribution was "NOT ESTABLISHED" because the full run was "earlyoom-killed". That is
+#   superseded: `memory_attribution.csv` now carries a completed later run at T = 24, with an
+#   `anchor_after` row, loop rows and stage-9 components (counted below). Its kill row is kept as
+#   history.
+# - **Build components.** The T = 24 build components quoted there (4.024 GiB for the AgrOpt builds
+#   and 0.922 GiB for the DSO build) came from a build-only run. The completed run's components,
+#   printed below, replace them.
+# - **The "11.75 GiB" label.** A peak written as "11.75 GiB" elsewhere is a decimal division of the
+#   raw kB value. The binary value is printed below.
+# - **The bus count.** The "4,875 buses / 4,874 branches" in the older prose is stale. The fixture
+#   as built measures the counts printed below.
+
+function hm_print_supersessions(rows24, nogo, meas)
+    loop_rows = count(r -> r["stage"] in ("3", "4", "5"), rows24)
+    a = hm_attr_row(rows24, "1", "anchor_after")
+    @printf(
+        "T = 24 rows: anchor_after %s after %s iterations; %d loop/certify rows (stages 3-5)\n",
+        a["anchor_status"],
+        a["anchor_iters"],
+        loop_rows
+    )
+    @printf(
+        "T = 24 build components now: AgrOpt builds %.3f GiB, DSO build %.3f GiB\n",
+        hm_num(hm_attr_row(rows24, "9", "reconciliation:comp_agr_builds")["gib"]),
+        hm_num(hm_attr_row(rows24, "9", "reconciliation:comp_dso_build")["gib"])
+    )
+    kb = hm_num(nogo["vmhwm_kb"])
+    @printf(
+        "peak %.0f kB: / 10^6 = %.2f (decimal label), / 1024^2 = %.3f GiB (binary)\n",
+        kb,
+        kb / 1e6,
+        hm_gib(kb)
+    )
+    if isempty(meas)
+        f = build_feeder(:ieee8500)
+        @printf(
+            "ieee8500 as built: %d buses, %d branches\n",
+            length(f.buses),
+            length(f.branches)
+        )
+    else
+        r = only(meas)
+        println(
+            "ieee8500 as built (measured row): ",
+            r["n_buses"],
+            " buses, ",
+            r["n_branches"],
+            " branches",
+        )
+    end
+    return nothing
+end
+hm_print_supersessions(hm_attr24, hm_nogo, hm_meas)
+
+# ### Reproducing this
+#
+# The measured point needs a quiet host. Run one point at a time, detached, with no other Julia
+# process running. The script's pre-flight refuses below its floor (default 8 GiB MemAvailable)
+# and writes a `preflight_refused` row; it then exits 0. Since 2026-11-06 that reading is taken on
+# the script's first lines, before any package load, so the floor is judged against nearly the
+# launch-time MemAvailable (the difference is printed above). The 2026-11-05 launches read it after
+# package load (see the footprint note above). `HEAP_SIZE_HINT`
+# makes the wrapper pass julia's `--heap-size-hint=` flag (julia reads no environment variable
+# for it); drop it to run without a hint.
+# `--record-nogo` reads only the committed CSVs and the measurement host's `runs/` evidence, and
+# rewrites the decision row.
+#
+# **Use a fresh label for every launch.** The committed measurement belongs to the label
+# `p46-scn-ieee8500-d10-T10`. A reproduction gets its own dated label, so it writes its own row,
+# its own wrapper row and its own `runs/` files, and the committed measurement and its evidence
+# stay as they are. Since 2026-11-06 a reused label is refused twice:
+# - the wrapper refuses a label that already has `runs/` evidence or a `point_resources.csv` row,
+#   unless `REPLACE_LABEL=1`;
+# - the script refuses a run whose key already holds a final row, unless `--replace`.
+#
+# ```
+# LABEL=p46-scn-ieee8500-d10-T10-$(date +%Y%m%d-%H%M)
+# HEAP_SIZE_HINT=8G SCRIPT=scripts/ieee8500_scenario_point.jl nohup setsid \
+#     scripts/run_ieee8500_point.sh "$LABEL" -- \
+#     --feeder ieee8500 --T 10 --seed 1 --run-label "$LABEL"
+# julia --project=. scripts/ieee8500_scenario_point.jl --record-nogo
+# ```
+#
+# Both commands upsert keyed rows into `results/ieee8500_benchmark/scenario_table.csv`. Since
+# 2026-11-06 the key is row kind, feeder, population, T, strategy, seed and run label (before, seed
+# and run label were not part of it, so a later `started` or `preflight_refused` row could replace
+# a completed measurement). A `started` or `preflight_refused` row never displaces a final row of
+# the same key; it sits beside it until that attempt's final row replaces both (a launch on a key
+# that already holds a final row needs `--replace`, see above). A killed run leaves
+# its `started` row as the trace. The wrapper appends one row per launch to
+# `point_resources.csv` and keeps its evidence files under `results/ieee8500_benchmark/runs/`. The
+# draws depend on the Julia version through `Base.hash`. The measured row was produced on the Julia
+# version recorded in it.

@@ -124,9 +124,25 @@ include("devices/Deferrable.jl")
 include("devices/PVBattery.jl")
 include("devices/FourQuadBESS.jl")
 include("devices/FixedCapacitor.jl") # second q_inject consumer
+include("devices/ElectricVehicle.jl") # V1G/V2G flexible storage
+include("devices/HeatPump.jl") # 2R2C heat pump flexible load
+include("devices/SmartInverterPV.jl") # PV with optimal-Q apparent-power cone
+include("devices/Behavioural.jl") # exogenous behavioural wrappers
+# --- Capability-trait overrides for the EXISTING device library ---
+# Included after every existing device file (it references `FourQuadBESS`/`PVBattery`)
+# and BEFORE Aggregator.jl: the golden device files are bit-for-bit identical and must show
+# zero diff, so the refactor traits' typed overrides (has_reactive_decision /
+# storage_kind for existing classes, plus the type-paired stash selection helper)
+# live in this one file. See its header for the golden-policy rationale.
+include("devices/CapabilityTraits.jl")
 
 # --- Aggregator roll-up: the network-facing residual writer ---
 include("devices/Aggregator.jl")
+
+# --- Actor objectives + portfolios ---
+include("actors/actor_objective.jl")
+include("actors/Portfolio.jl")
+include("actors/efficiency.jl")
 
 # --- Models (rung 0 and rung 1 integration) ---
 include("models/toy_dc.jl")
@@ -138,6 +154,7 @@ include("models/welfare_solve.jl")
 # --- SOCP relaxation exactness gate ---
 include("models/exactness.jl")
 include("models/complementarity_4q.jl")
+include("models/complementarity_ev.jl")
 
 # --- operational_oracle (frontier coupling dual wrapper) ---
 include("models/oracle.jl")
@@ -279,6 +296,28 @@ include("experiments/mpc_loop.jl")
 # build_stochastic_oos_harness/solve_stochastic_oos_step!.
 include("experiments/run_stochastic.jl")
 
+# --- Settlement: per-actor money-conserving ledger over a solved run ---
+# Loaded AFTER experiments/run_stochastic.jl — the settlement layer consumes SOLVED-run
+# outputs (the centralized welfare ctx stash + the converged ADMM result additive keys),
+# read-only: `src/pricing/` and `src/admm/` stay bit-for-bit identical (golden). Dependency
+# order: SettlementLedger (types + double-entry construction) → run_inputs (run-output →
+# SettlementInput adapters) → tariffs (pure price construction) → price_taker →
+# feasibility → equity (pure post-solve analytics). Each file declares its own exports.
+# The coordination files load after equity.jl and before comparison.jl: the
+# flexibility-market legs use price_taker, feasibility and decompose_dlmp, and the
+# comparison runner uses the coordination types.
+include("settlement/SettlementLedger.jl")
+include("settlement/run_inputs.jl")     # run-output → SettlementInput adapters
+include("settlement/tariffs.jl")        # revenue-neutral flat/TOU price construction (pure)
+include("settlement/price_taker.jl")    # thin penalty-free counterfactual dispatch QP
+include("settlement/feasibility.jl")    # AC-physics feasibility status (report, never throw)
+include("settlement/equity.jl")         # Gini/Theil/Atkinson/Palma + breakouts + rebound
+include("coordination/coordination.jl") # coordination schemes: PriceBased, FlexMarket
+include("coordination/flex_bids.jl")    # truthful bids probed from each aggregator's own model
+include("coordination/flex_clear.jl")   # stage-2 redispatch, congested hours and delivery
+include("coordination/flex_settle.jl")  # payment rules, β phantom rows and clear_flex_market
+include("settlement/comparison.jl")     # compare_tariffs — the SETL-02/05 comparison runner
+
 # --- Advanced API: documented and stable but not exported (qualify as `TSODSO.name`) ---
 # Declared with Compat's `@compat public` (originally for Julia 1.10, which lacks the
 # `public` keyword; harmless on the 1.11 floor).
@@ -316,6 +355,8 @@ markov_path
 has_reactive,
 reactive_factor,
 is_flexible_load,
+has_reactive_decision,
+storage_kind,
 close_balance!
 
 # Exactness and recovery helpers.

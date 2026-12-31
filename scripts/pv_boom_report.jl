@@ -83,11 +83,17 @@ function main(
         "High-PV stress fixture: the SOC relaxation is inexact"
     end
     a2_limitation =
-        "<strong>$a2_heading.</strong> " * a2_fixture * a2_text * " ($a2_nums). " *
+        "<strong>$a2_heading.</strong> " *
+        a2_fixture *
+        a2_text *
+        " ($a2_nums). " *
         "The IEEE-13 sweep itself stays exact at all 6 <code>pv_mult</code> points " *
         "(O(1e-8)-O(1e-9))."
-    a2_finding = "<b>What the stress-fixture comparison shows:</b> " * a2_fixture * a2_text *
-                 " ($a2_nums)."
+    a2_finding =
+        "<b>What the stress-fixture comparison shows:</b> " *
+        a2_fixture *
+        a2_text *
+        " ($a2_nums)."
 
     # ═════════════════════════════════════════════════════════════════════════════════════
     # REPORT CONTENT — notation/symbols glossary, inline SVG architecture diagram,
@@ -871,14 +877,13 @@ $section5_repro_html
 </html>
 """
 
+    mkpath(outdir)
+    out = joinpath(outdir, "report.html")
+    write(out, html_string)
+    println("wrote ", out)
+    return out
+end
 
-        mkpath(outdir)
-        out = joinpath(outdir, "report.html")
-        write(out, html_string)
-        println("wrote ", out)
-        return out
-    end
-
-    if abspath(PROGRAM_FILE) == @__FILE__
-        main(ARGS...)
-    end
+if abspath(PROGRAM_FILE) == @__FILE__
+    main(ARGS...)
+end

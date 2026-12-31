@@ -42,19 +42,59 @@ const BATT_λ_MAX = 8.9
 
 function mem_price_profile()
     return Float64[
-        3.8, 3.7, 3.6, 3.6, 3.7, 4.0,
-        4.8, 5.8, 6.5, 6.2, 5.9, 5.7,
-        5.6, 5.8, 6.0, 6.8, 8.2, 9.0,
-        8.6, 7.4, 6.2, 5.2, 4.4, 4.0,
+        3.8,
+        3.7,
+        3.6,
+        3.6,
+        3.7,
+        4.0,
+        4.8,
+        5.8,
+        6.5,
+        6.2,
+        5.9,
+        5.7,
+        5.6,
+        5.8,
+        6.0,
+        6.8,
+        8.2,
+        9.0,
+        8.6,
+        7.4,
+        6.2,
+        5.2,
+        4.4,
+        4.0,
     ]
 end
 
 function temperature_profile()
     return Float64[
-        19, 18, 17, 16, 16, 17,
-        19, 21, 23, 26, 28, 30,
-        31, 32, 32, 31, 29, 27,
-        25, 23, 22, 21, 20, 19,
+        19,
+        18,
+        17,
+        16,
+        16,
+        17,
+        19,
+        21,
+        23,
+        26,
+        28,
+        30,
+        31,
+        32,
+        32,
+        31,
+        29,
+        27,
+        25,
+        23,
+        22,
+        21,
+        20,
+        19,
     ]
 end
 
@@ -131,19 +171,59 @@ const DEV_SCALE_IEEE123 = 0.05 * (0.05 / 0.03)
 
 function temperature_profile()
     return Float64[
-        19, 18, 17, 16, 16, 17,
-        19, 21, 23, 26, 28, 30,
-        31, 32, 32, 31, 29, 27,
-        25, 23, 22, 21, 20, 19,
+        19,
+        18,
+        17,
+        16,
+        16,
+        17,
+        19,
+        21,
+        23,
+        26,
+        28,
+        30,
+        31,
+        32,
+        32,
+        31,
+        29,
+        27,
+        25,
+        23,
+        22,
+        21,
+        20,
+        19,
     ]
 end
 
 function ieee123_lambda0()
     return Float64[
-        3.8, 3.7, 3.6, 3.6, 3.7, 4.0,
-        4.8, 5.8, 6.5, 6.2, 5.9, 5.7,
-        5.6, 5.8, 6.0, 6.8, 8.2, 9.0,
-        8.6, 7.4, 6.2, 5.2, 4.4, 4.0,
+        3.8,
+        3.7,
+        3.6,
+        3.6,
+        3.7,
+        4.0,
+        4.8,
+        5.8,
+        6.5,
+        6.2,
+        5.9,
+        5.7,
+        5.6,
+        5.8,
+        6.0,
+        6.8,
+        8.2,
+        9.0,
+        8.6,
+        7.4,
+        6.2,
+        5.2,
+        4.4,
+        4.0,
     ]
 end
 
@@ -191,7 +271,11 @@ function _house_aggregator(
     return Aggregator(bus, φ, [therm, defer, batt], Pdc)
 end
 
-function build_ieee123_aggregators(feeder; seed::Integer = SEED_IEEE123, load_buses = nothing)
+function build_ieee123_aggregators(
+    feeder;
+    seed::Integer = SEED_IEEE123,
+    load_buses = nothing,
+)
     buses = load_buses === nothing ? ieee123_load_nodes() : load_buses
     return [
         _house_aggregator(

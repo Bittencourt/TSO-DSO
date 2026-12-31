@@ -72,7 +72,9 @@ function pv_boom_a2_check(ac_stress)
     return ac_stress
 end
 
-"""Minimal HTML escaping for result text embedded in the report."""
+"""
+Minimal HTML escaping for result text embedded in the report.
+"""
 pv_boom_html_escape(s::AbstractString) =
     replace(String(s), "&" => "&amp;", "<" => "&lt;", ">" => "&gt;")
 
@@ -201,7 +203,9 @@ function pv_boom_figures(results, stressed_bus)
     return (; fig1, fig2, fig3, highest_row)
 end
 
-"""Embed a Makie figure as a base64 PNG data URI (no external image files)."""
+"""
+Embed a Makie figure as a base64 PNG data URI (no external image files).
+"""
 function figure_to_data_uri(fig)
     path = joinpath(mktempdir(), "fig.png")
     CairoMakie.save(path, fig)
@@ -209,9 +213,12 @@ function figure_to_data_uri(fig)
     return "data:image/png;base64," * Base64.base64encode(bytes)
 end
 
-"""HTML list of welfare deltas vs the `pv_mult = 0.0` baseline, computed from the sweep."""
+"""
+HTML list of welfare deltas vs the `pv_mult = 0.0` baseline, computed from the sweep.
+"""
 function welfare_deltas_html(sweep, ok_rows; provenance = true)
-    tag = provenance ? " <span class=\"provenance\">(computed from results.jld2)</span>" : ""
+    tag =
+        provenance ? " <span class=\"provenance\">(computed from results.jld2)</span>" : ""
     baseline_idx = findfirst(r -> r.pv_mult == 0.0 && r.status == "ok", sweep)
     baseline_row = baseline_idx === nothing ? nothing : sweep[baseline_idx]
     io = IOBuffer()
@@ -234,9 +241,12 @@ function welfare_deltas_html(sweep, ok_rows; provenance = true)
     return String(take!(io))
 end
 
-"""HTML list of the per-`pv_mult` SOCP exactness gap (`exact_maxgap`)."""
+"""
+HTML list of the per-`pv_mult` SOCP exactness gap (`exact_maxgap`).
+"""
 function exact_maxgaps_html(ok_rows; provenance = true)
-    tag = provenance ? " <span class=\"provenance\">(computed from results.jld2)</span>" : ""
+    tag =
+        provenance ? " <span class=\"provenance\">(computed from results.jld2)</span>" : ""
     io = IOBuffer()
     println(io, "<ul>")
     for r in ok_rows
@@ -252,7 +262,9 @@ function exact_maxgaps_html(ok_rows; provenance = true)
     return String(take!(io))
 end
 
-"""HTML table of every sweep point (status, welfare, exactness gap or failure reason)."""
+"""
+HTML table of every sweep point (status, welfare, exactness gap or failure reason).
+"""
 function sweep_table_html(rows)
     io = IOBuffer()
     println(io, "<table>")
@@ -278,7 +290,9 @@ function sweep_table_html(rows)
     return String(take!(io))
 end
 
-"""HTML table of the converged planning-game investment and mean frontier import."""
+"""
+HTML table of the converged planning-game investment and mean frontier import.
+"""
 function nash_table_html(nash_result)
     io = IOBuffer()
     println(io, "<table>")

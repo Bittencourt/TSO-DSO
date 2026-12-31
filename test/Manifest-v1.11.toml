@@ -2,7 +2,7 @@
 
 julia_version = "1.11.9"
 manifest_format = "2.0"
-project_hash = "fda0e68b768de495355fb7a3a3448048f708091c"
+project_hash = "b8a0b6115aca855c0d92f1231748cb7cd9b5e9b5"
 
 [[deps.ASL_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]

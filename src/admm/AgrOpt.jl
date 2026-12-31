@@ -73,10 +73,12 @@ struct AgrOpt
     T::Int
     bus::Int
     ρ::Float64
+    linear_offset::Union{Nothing, Vector{Float64}}
 end
 
 """
-    build_agr_opt(agg::Aggregator, T::Int; ρ::Real, reactive_mode = ReactiveMode.OFF, ρ_q::Real = ρ) -> AgrOpt
+    build_agr_opt(agg::Aggregator, T::Int; ρ::Real, reactive_mode = ReactiveMode.OFF, ρ_q::Real = ρ,
+                  optimizer = select_optimizer(QP())) -> AgrOpt
 
 Build the AGR-OPT per-node subproblem for aggregator `agg` over horizon `T` (thesis eq. 3.46),
 ONCE, reusing `Aggregator.contribute!` verbatim:
@@ -115,6 +117,25 @@ ONCE, reusing `Aggregator.contribute!` verbatim:
 block, mirroring `ρ`'s role for the active `pag` block and [`build_dso_opt`](@ref)'s `ρ_q`
 default. Unused (never referenced) under `OFF`/`CERTIFIED`.
 
+`objective::AbstractActorObjective = WelfareObjective()`: the actor objective. The default
+leaves the built model bit-identical (`agr_objective(WelfareObjective(), U, pag, T) === U`,
+`linear_offset === nothing`). A [`ProfitObjective`](@ref) margin `m_t` is stored as
+`AgrOpt.linear_offset` and added to the `pag` coefficient inside every [`solve_agr!`](@ref)
+update (`-λ - ρc + m_t`); it is never baked into the objective, since `set_objective_coefficient`
+would overwrite it.
+
+`optimizer = select_optimizer(QP())`: ADDITIVE solver-factory kwarg — the default is
+identical to the previous hardcoded `Model(select_optimizer(QP()))` build. Intended
+use: pass a TIGHTER Clarabel factory of the shape
+`select_optimizer(QP(); tol_gap_abs = …, tol_gap_rel = …)` when the final consolidation's
+battery-complementarity certificate refuses a CONVERGED ADMM point on solver noise —
+tighten the SOLVER's convergence precision, never a gate. The kwarg replaces the AGR
+model's factory at BUILD time, and AGR models are built ONCE and re-solved, so it governs
+EVERY solve of that model: the mid-loop coefficient-update solves AND the certify
+re-solves. Mirrors [`solve_welfare`](@ref)'s `optimizer` kwarg and the
+`atol_exact`/`rtol_exact` caller-measured-floor discipline: the caller overriding is
+asserting their own independently measured basis for the tolerance values they pass.
+
 Returns an [`AgrOpt`](@ref). No concrete solver is named; the model is well-posed and
 solves OPTIMAL at the default zero price.
 """
@@ -124,11 +145,16 @@ function build_agr_opt(
     ρ::Real,
     reactive_mode = ReactiveMode.OFF,
     ρ_q::Real = ρ,
+    optimizer = select_optimizer(QP()),
+    objective::AbstractActorObjective = WelfareObjective(),
 )
     mode = normalize_reactive_mode(reactive_mode)
 
     # (1) One QP model per node, chosen by problem class only (never names a solver).
-    model = Model(select_optimizer(QP()))
+    # The factory is injectable (`optimizer` kwarg, default the QP factory) — a caller
+    # may pass a tighter Clarabel configuration (precision seam); the default is
+    # identical to the previous hardcoded build.
+    model = Model(optimizer)
     ctx = ModelContext(model)
     ctx.T = T
 
@@ -153,7 +179,9 @@ function build_agr_opt(
     # Under LIVE ONLY, declare + pin qag_live and fold its (ρ_q/2)·Σ qag_live² penalty into the
     # SAME accumulator BEFORE the single @objective call — OFF/CERTIFIED never construct or touch
     # it (bit-for-bit identical built objective under those two modes).
-    obj_expr = ctx.objective - 0.5 * ρ * sum(pag[t]^2 for t in 1:T)
+    obj_expr =
+        agr_objective(objective, ctx.objective, pag, T) -
+        0.5 * ρ * sum(pag[t]^2 for t in 1:T)
     qag_live = nothing
     if mode == ReactiveMode.LIVE
         # NEW: qag_live[t] genuinely PINNED to the aggregator's TOTAL reactive
@@ -171,7 +199,20 @@ function build_agr_opt(
     end
     @objective(model, Max, obj_expr)
 
-    return AgrOpt(model, ctx, collect(pag), qag, qag_live, T, agg.bus, Float64(ρ))
+    # Actor-objective margin: stored, never baked into `obj_expr`, because
+    # `solve_agr!` overwrites the pag coefficient every iteration.
+    linear_offset = agr_linear_offset(objective, T)
+    return AgrOpt(
+        model,
+        ctx,
+        collect(pag),
+        qag,
+        qag_live,
+        T,
+        agg.bus,
+        Float64(ρ),
+        linear_offset,
+    )
 end
 
 """
@@ -180,7 +221,8 @@ end
                d_j::Union{Nothing,AbstractVector} = nothing,
                ρ_q::Union{Nothing,Real} = nothing,
                check_battery::Bool = true, τ_batt::Real = 1e-6, strict::Bool = true,
-               check_4q::Bool = false, rtol_4q::Real = 1e-4, atol_4q::Real = 1e-8)
+               check_4q::Bool = false, rtol_4q::Real = 1e-4, atol_4q::Real = 1e-8,
+               check_ev::Bool = false, τ_ev::Real = TAU_EV, ev_on_violation::Symbol = :error)
         -> (; pag::Vector{Float64}, utility::Float64)
 
 Re-solve the AGR-OPT subproblem for one ADMM iteration (thesis 3.46)
@@ -256,6 +298,9 @@ function solve_agr!(
     atol_4q::Real = 1e-8,
     battery_on_violation::Symbol = :error,
     report_4q::Bool = false,
+    check_ev::Bool = false,
+    τ_ev::Real = TAU_EV,
+    ev_on_violation::Symbol = :error,
 )
     length(λ_j) == agr.T || throw(
         ArgumentError("solve_agr!: λ_j has length $(length(λ_j)), expected T=$(agr.T)"),
@@ -288,7 +333,10 @@ function solve_agr!(
     # The qag_live update (when μ_j !== nothing) lives in the SAME loop as pag's, mirroring the
     # active-power update exactly — never a second loop.
     for t in 1:agr.T
-        set_objective_coefficient(agr.model, agr.pag[t], -λ_j[t] - ρ * c_j[t])
+        coef = -λ_j[t] - ρ * c_j[t]
+        # Actor margin (ProfitObjective): +m_t; the default path performs no extra float op.
+        agr.linear_offset === nothing || (coef += agr.linear_offset[t])
+        set_objective_coefficient(agr.model, agr.pag[t], coef)
         if μ_j !== nothing
             set_objective_coefficient(agr.model, agr.qag_live[t], -μ_j[t] - ρ_q * d_j[t])
         end
@@ -312,6 +360,19 @@ function solve_agr!(
             τ = τ_batt,
             T = agr.T,
             on_violation = battery_on_violation,
+        )
+    end
+
+    # V2G ElectricVehicle certificate, SAME convergence-only discipline as
+    # check_battery: mid-loop iterates are legitimately off-consensus, so `solve_admm` passes
+    # `check_ev = false` mid-loop and `true` on the final converged re-solve. Default false keeps
+    # every pre-existing caller identical.
+    if check_ev
+        assert_ev_complementarity!(
+            agr.ctx;
+            τ = τ_ev,
+            T = agr.T,
+            on_violation = ev_on_violation,
         )
     end
 

@@ -18,9 +18,8 @@ src = read("test/test_pricing_welfare.jl", String)
 
 # --- (a) :66 near-lossless identity ---------------------------------------------------------
 idx66 = findfirst("near-lossless 2-bus identity", src)
-idx66 === nothing && error(
-    "Could not locate the :66 near-lossless testitem in test/test_pricing_welfare.jl",
-)
+idx66 === nothing &&
+    error("Could not locate the :66 near-lossless testitem in test/test_pricing_welfare.jl")
 section66 = src[first(idx66):min(lastindex(src), first(idx66) + 3000)]
 m66 = match(r"tol_gap_abs\s*=\s*([0-9.eE+-]+)", section66)
 m66 === nothing && error(
@@ -75,9 +74,8 @@ acct193 = welfare_accounting(ctx193; T = T193)
 println("MEASURED :193 prosumer=", acct193.prosumer, " dso=", acct193.dso)
 
 idx193 = findfirst("net-EXPORTER earns", src)
-idx193 === nothing && error(
-    "Could not locate the :193 net-EXPORTER testitem in test/test_pricing_welfare.jl",
-)
+idx193 === nothing &&
+    error("Could not locate the :193 net-EXPORTER testitem in test/test_pricing_welfare.jl")
 section193 = src[first(idx193):min(lastindex(src), first(idx193) + 3000)]
 mp = match(r"acct\.prosumer,\s*([0-9.eE+-]+)\s*;\s*atol\s*=\s*([0-9.eE+-]+)", section193)
 md = match(r"acct\.dso,\s*([0-9.eE+-]+)\s*;\s*atol\s*=\s*([0-9.eE+-]+)", section193)
@@ -88,8 +86,15 @@ md = match(r"acct\.dso,\s*([0-9.eE+-]+)\s*;\s*atol\s*=\s*([0-9.eE+-]+)", section
 pinned_prosumer, atol_p = parse(Float64, mp.captures[1]), parse(Float64, mp.captures[2])
 pinned_dso, atol_d = parse(Float64, md.captures[1]), parse(Float64, md.captures[2])
 println(
-    "PARSED pinned prosumer=", pinned_prosumer, " (atol=", atol_p,
-    "), dso=", pinned_dso, " (atol=", atol_d, ")",
+    "PARSED pinned prosumer=",
+    pinned_prosumer,
+    " (atol=",
+    atol_p,
+    "), dso=",
+    pinned_dso,
+    " (atol=",
+    atol_d,
+    ")",
 )
 
 ok_p = isapprox(acct193.prosumer, pinned_prosumer; atol = atol_p)

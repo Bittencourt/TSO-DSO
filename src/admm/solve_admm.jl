@@ -50,6 +50,7 @@
 # as the penalized objective is not the welfare), and the converged coupling price is returned as the DADP.
 
 using JuMP
+using LinearAlgebra: BLAS
 
 """
     solve_admm(feeder, pf::AbstractPowerFlow, aggregators;
@@ -57,7 +58,10 @@ using JuMP
                ε_abs::Real = 1e-4, ε_rel::Real = 1e-3,
                τ::Real = 2.0, μ::Real = 10.0, ρ_min::Real = 1e-2, ρ_max::Real = 1e4,
                allow_export::Bool = true, reactive_consensus = ReactiveMode.OFF, ρ_q::Real = ρ,
-               time_limit_s::Union{Nothing,Real} = nothing)
+               time_limit_s::Union{Nothing,Real} = nothing,
+               atol_exact::Union{Nothing,Real} = nothing, rtol_exact::Real = 1e-4,
+               agr_optimizer = nothing,
+               parallel::Bool = false)
         -> (; welfare, dadp, λ, iters, residuals, dso_ctx, exact_maxgap, mu_q, q_devices,
               reactive_consensus_mode, status)
 
@@ -200,9 +204,51 @@ project's own default gate. A caller overriding it is asserting they have their 
 independently measured noise floor for the tolerance they pass, mirroring how
 `scripts/benchmark_ieee8500.jl`'s `IEEE8500_MV_EXACT_ATOL`/`IEEE8500_EXACT_ATOL` were derived.
 
+# Aggregator solver-precision seam (`agr_optimizer = nothing`)
+
+An ADDITIVE kwarg threading a caller-supplied optimizer factory into EVERY AGR-OPT
+subproblem of this call (via [`_admm_build`](@ref) → [`build_agr_opt`](@ref)'s `optimizer`
+kwarg). The default `nothing` resolves to the plain `select_optimizer(QP())` factory —
+IDENTICAL to the pre-seam behavior (golden policy; the knife-edge canary is never
+re-pinned). UNTYPED, mirroring `reactive_consensus` in the same signature.
+
+Purpose: answer a certificate-NOISE refusal at the final consolidation by tightening the
+SOLVER's convergence precision — NEVER by touching a gate. Measured case (POP-04): the
+converged 784-house full-population ADMM point is refused by the battery-complementarity
+certificate, whose product sits 0.04% over the ~1e-12 relative band at the
+per-house-divided battery scale (`agreement.csv`). The intended
+override shape is a tighter Clarabel factory:
+`agr_optimizer = select_optimizer(QP(); tol_gap_abs = …, tol_gap_rel = …)`.
+The factory is applied at BUILD time and AGR models are built ONCE, so the seam covers
+ALL AGR solves of the call — the mid-loop coefficient-update solves AND the certify
+re-solves. It does NOT touch the ADMM consensus knobs (ρ, ε_abs/ε_rel, maxiter — the
+locked no-re-tuning configuration stays the default and is not overridden by this kwarg's
+existence), mirroring [`solve_welfare`](@ref)'s `optimizer` kwarg and the
+`atol_exact`/`rtol_exact` seam's caller-measured-floor discipline: the caller overriding
+is asserting their own independently measured basis for the tolerance values they pass.
+
+# Threaded executor (`parallel::Bool = false`)
+
+An OPT-IN threaded executor for the aggregator subproblems (one `Threads.@spawn` task per
+aggregator per iteration, joined in `load_nodes` order before the λ/dual update — the
+aggregators are independent given λ). The DEFAULT `false` keeps the serial executor
+BYTE-FOR-BYTE — this is purely additive (golden policy; the knife-edge canary is never
+re-pinned). Under `parallel = true` the shared consensus region (DSO solve, residual
+accumulation in the fixed `j, t` order, dual step, adaptive ρ) stays SERIAL, so the executed
+float order per iteration is identical to the serial executor's; only the AGR-OPT solves are
+dispatched concurrently, on a task-safe solve-only grain with all `AdmmState` writes applied
+in the serial join region. The threaded path pins `BLAS.set_num_threads(1)` at executor entry
+(process-global state, saved and restored on EVERY exit path) and
+`MOI.NumberOfThreads() = 1` on each AGR model — threaded path ONLY, the solver factory
+defaults are untouched. An error raised inside a parallel task surfaces after the join as the
+ORIGINAL exception object (`CertificateError`/`SolveFailedError`/`ConvergenceError` with
+serial's node attribution) — never a `TaskFailedException`/`CompositeException` wrapper.
+The executor choice is deliberately NOT part of `Scenario` identity: scenario `==`, `hash`
+and saved filenames are unchanged.
+
 # Returns
 
-`(; welfare, dadp, λ, iters, residuals, dso_ctx, exact_maxgap, mu_q, q_devices, reactive_consensus_mode, status)` where
+`(; welfare, dadp, λ, iters, residuals, dso_ctx, exact_maxgap, mu_q, q_devices, reactive_consensus_mode, status, agr_dispatch, agr_utility, agr_import, agr_prices)` where
 `status` is `:converged` on the normal path (ADDITIVE new field — every other field is
 UNCHANGED from the earlier return value) or `:budget_exceeded` on the new early-exit path above
 (see "Wall-clock budget"). `reactive_consensus_mode::ReactiveMode` is
@@ -222,14 +268,18 @@ and `q_devices::Dict{Int,Vector{Float64}}` holds each `FourQuadBESS`'s converged
 trajectory, keyed by bus. The key is `mu_q`, NEVER bare `μ`: the same signature carries the
 `μ::Real = 10.0` adaptive-ρ residual-balancing band kwarg, and the naming audit
 (`test_admm_reactive.jl`'s header) reserves `mu_q` as THE code handle for the extracted reactive
-price.
+price. `agr_dispatch`/`agr_utility`/`agr_import`/`agr_prices` are ADDITIVE per-aggregator
+keys (PAR-05, appended TRAILING on the converged path only): per-bus `Dict`s keyed over the
+ascending `load_nodes` — the solved `pag` dispatch, the aggregator utility, the per-slot
+frontier import profile, and the PUBLISHED per-slot prices (`agr_prices[j]` equals the bus-j
+row of `dadp`); see `_agr_result_keys`.
 
 # Throws
 
   - `ArgumentError` on empty `aggregators`, a `λ₀` shape mismatch, a non-positive `maxiter`
-    (`maxiter < 1` cannot even attempt consensus), or more than one aggregator per load node (the
-    1:1 node↔aggregator coupling this loop assumes; multi-aggregator-per-bus netflow
-    splitting is a possible generalization).
+    (`maxiter < 1` cannot even attempt consensus), or more than one aggregator per load node
+    when `actors = nothing` (the legacy 1:1 node↔aggregator coupling; pass `actors` to place
+    several sites at one bus).
   - `ArgumentError` (via [`build_dso_opt`](@ref) — guards against silently dropping device-level reactive decisions;
     widened to flexible-load devices) when any aggregator carries a `q_inject`-bearing device
     (`FourQuadBESS`) OR an `is_flexible_load` member (Thermostatic/Deferrable/Interruptible,
@@ -246,9 +296,38 @@ price.
     exceeded first, this throw is SKIPPED — the honest `status = :budget_exceeded` return
     (see "Wall-clock budget" above) replaces it; that path is not itself a genuine
     non-convergence, so it is not fail-loud.
+  - `ArgumentError` when `parallel = true` and `Threads.nthreads() == 1` — the threaded executor
+    requires restarting Julia with `julia -t N` (`N > 1`). There is NO silent serial fallback
+    (project fail-loud policy).
   - `CertificateError` when a final-consolidation certificate (SOC exactness, battery, 4Q,
     no-slack) refuses the CONVERGED point; its `iterations` field carries the ADMM iteration
     count reached before the refusal.
+
+# Actor objectives
+
+`actors` (optional `Vector{Portfolio}` partitioning `aggregators`) applies each portfolio's
+objective to its sites; a [`ProfitObjective`](@ref) adds a retail margin to the AGR-OPT `pag`
+coefficient (a weighted objective inside the same price-taking equilibrium, not a strategic
+aggregator). When some objective is
+non-default the converged result gains a trailing `actor` key
+`(; social_welfare, actor_objective_value, profit_by_actor, retail_wedge)`; `welfare` always
+stays SOCIAL welfare. `actors = nothing` is identical to before.
+
+Several actors/sites at ONE bus (ACTOR-03): when `actors` is given and any bus carries more
+than one site, the solve routes automatically to the slot branch. Each site is one consensus pair
+keyed by a slot id (the first site at a bus keeps id = bus, the k-th further one gets N + k) and
+injects into its bus, so all slots at a bus share the nodal price. `dadp`/`λ`/`mu_q` stay
+`(n_load_nodes, T)` per BUS (the primary slot's row); per-slot results (`agr_*`, `q_devices`)
+are keyed by slot id. Additive keys appear on such a run only: `lambda_slots` (per-slot price),
+`slot_lambda_gap` (`max_s |λ_s − λ_primary(bus(s))|`, the PRIMARY slot's multiplier) and `slot_lambda_agree` (`gap ≤ SLOT_LAMBDA_AGREE_TOL = 1e-12`, independent of `tol`), a REPORTED
+certificate that is never thrown, and `slot_bus`/`slot_actor` (slot id to bus / portfolio index).
+The adaptive-ρ normaliser counts slots (`p = n_slots·T`, the legacy value when 1:1). Iteration
+counts may differ from the merged single-aggregator problem; no parity is claimed. With
+`actors = nothing` a shared bus still throws the legacy guard.
+
+`_force_slot_path` is a TEST SEAM (not API): it forces the slot-indexed build (ids, AGR-OPTs and
+DSO-OPT coupling variables keyed by (actor, bus) slot) onto a population with at most one site
+per bus, where slot id == bus id and the result is bitwise the legacy one.
 
 # Status and exceptions
 
@@ -278,10 +357,24 @@ function solve_admm(
     time_limit_s::Union{Nothing, Real} = nothing,
     atol_exact::Union{Nothing, Real} = nothing,
     rtol_exact::Real = 1e-4,
+    agr_optimizer = nothing,
+    parallel::Bool = false,
+    actors::Union{Nothing, AbstractVector{Portfolio}} = nothing,
+    _force_slot_path::Bool = false,
 )
     # ---- Boundary guards (fail here, not deep in the loop) -------------------------------------
     _check_admm_pair!(:solve_admm, feeder, pf)
     isempty(aggregators) && throw(ArgumentError("solve_admm needs at least one aggregator"))
+    # Threaded executor opt-in is fail-loud: parallel=true on a 1-thread runtime is a caller
+    # error, never a silent serial fallback (fail-loud policy).
+    parallel &&
+        Threads.nthreads() == 1 &&
+        throw(
+            ArgumentError(
+                "solve_admm: parallel=true requires Threads.nthreads() > 1 — restart Julia with " *
+                "julia -t N. No silent serial fallback (fail-loud policy).",
+            ),
+        )
     # A degenerate horizon (T = 0, with a length-0 λ₀ that would pass the shape guard below) makes
     # the coupling-entry count p = length(load_nodes)·T == 0, so ε_pri = ε_dual = 0 AND every
     # residual sum is 0 — `converged` then returns true on iteration 1 and the loop reports a
@@ -300,6 +393,53 @@ function solve_admm(
         ),
     )
 
+    # Actors: validate the partition and every wedge BEFORE any model build. The
+    # per-bus objective Dict is valid on the legacy 1:1 path (one aggregator per bus); a bus
+    # carrying several sites (ACTOR-03) is routed to the slot branch, where objectives are
+    # per SITE (`site_objectives`), never per bus.
+    objectives = nothing
+    actor_info = nothing
+    shared_bus = false
+    ex_all = nothing
+    if actors !== nothing
+        ex_all = _expand_actors(actors, aggregators)
+        shared_bus = length(Set(a.bus for a in aggregators)) < length(aggregators)
+        for obj in ex_all.site_objective
+            obj isa ProfitObjective && _wedge_vec(obj, T)
+        end
+        if any(!is_default_objective, ex_all.site_objective)
+            if !shared_bus
+                objectives = Dict{Int, AbstractActorObjective}(
+                    aggregators[k].bus => ex_all.site_objective[k] for
+                    k in eachindex(aggregators)
+                )
+            end
+            actor_info = ex_all
+        end
+    end
+
+    # Slot branch: the (actor, bus) slot table replaces the load-node axis. Reached
+    #  (a) AUTOMATICALLY when `actors` is given and any bus carries more than one site
+    #      (ACTOR-03: several actors/sites at one bus share the nodal price), or
+    #  (b) via the TEST SEAM `_force_slot_path` on a population with at most one site per bus
+    #      (slot id == bus id, bitwise the legacy result).
+    # `actors = nothing` with a shared bus still reaches the legacy guard and its message.
+    slots = nothing
+    site_objectives = nothing
+    if shared_bus ||
+       (_force_slot_path && length(Set(a.bus for a in aggregators)) == length(aggregators))
+        site_actor =
+            actors === nothing ? collect(eachindex(aggregators)) : ex_all.site_actor
+        slots =
+            build_slot_table([a.bus for a in aggregators], site_actor, length(feeder.buses))
+        if actor_info !== nothing
+            site_objectives = AbstractActorObjective[
+                ex_all.site_objective[k] for k in eachindex(aggregators)
+            ]
+        end
+    end
+    site_slot = slots === nothing ? nothing : Dict(v => s for (s, v) in slots.site)
+
     ρf = Float64(ρ)
     ρ_qf = Float64(ρ_q)
     # Normalize ONCE — the SINGLE source of truth for OFF/CERTIFIED/LIVE threaded
@@ -308,62 +448,154 @@ function solve_admm(
     mode = normalize_reactive_mode(reactive_consensus)
     rmode = _react_mode(mode)
 
+    # Resolve the aggregator solver-precision seam ONCE, before the build: `nothing`
+    # (the default) selects the plain QP factory — identical to the pre-seam
+    # behavior. A caller-supplied factory (a tighter Clarabel configuration) governs
+    # every AGR solve of this call (build-once: mid-loop AND certify re-solves).
+    agr_factory = agr_optimizer === nothing ? select_optimizer(QP()) : agr_optimizer
+
     # ---- BUILD ONCE + ITERATE (named phases; see admm_phases.jl) --------------
-    st = _admm_build(feeder, pf, aggregators, T, λ₀, ρf, ρ_qf, mode, rmode)
-    _admm_iterate!(st, rmode, maxiter, ε_abs, ε_rel, τ, μ, ρ_min, ρ_max, time_limit_s)
-
-    dso = st.dso
-    load_nodes = st.load_nodes
-    residuals = st.residuals
-    agr_by_bus = st.agr_by_bus
-    λ, a, util = st.λ, st.a, st.util
-
-    # ---- FAIL LOUD on the maxiter cap — never return a non-consensus point.
-    # Fires ONLY on genuine non-convergence — NEITHER converged NOR an honest
-    # wall-clock budget exit.
-    if !st.converged_flag && !st.budget_exceeded_flag
-        throw(
-            ConvergenceError(
-                "solve_admm FAILED to converge: hit maxiter=$maxiter without BOTH the primal residual " *
-                "‖r‖ ≤ ε_pri AND the dual residual ‖s‖ ≤ ε_dual (last ‖r‖ = $(last(residuals.primal_trace)) " *
-                "vs ε_pri = $(last(residuals.eps_pri_trace)); last ‖s‖ = $(last(residuals.dual_trace)) vs " *
-                "ε_dual = $(last(residuals.eps_dual_trace)); ρ=$(st.ρf)). Retune the adaptive-ρ config " *
-                "(ε_abs/ε_rel/τ/μ/ρ_min/ρ_max) or raise maxiter — the last iterate is NOT a consensus " *
-                "optimum and is refused (thesis §2.6).";
-                iterations = maxiter,
-            ),
+    st = _admm_build(
+        feeder,
+        pf,
+        aggregators,
+        T,
+        λ₀,
+        ρf,
+        ρ_qf,
+        mode,
+        rmode;
+        agr_optimizer = agr_factory,
+        objectives = objectives,
+        slots = slots,
+        site_objectives = site_objectives,
+    )
+    # Threaded executor (parallel = true): snapshot the process-global BLAS thread count so it
+    # can be restored on EVERY exit path in the `finally` below — the executor itself pins
+    # `BLAS.set_num_threads(1)` at its entry (admm_phases.jl) and LBT state is process-global.
+    # Serial path (parallel = false): no new statement runs beyond the flag checks.
+    if parallel
+        blas0 = BLAS.get_num_threads()
+    end
+    local result
+    try
+        _admm_iterate!(
+            st,
+            rmode,
+            maxiter,
+            ε_abs,
+            ε_rel,
+            τ,
+            μ,
+            ρ_min,
+            ρ_max,
+            time_limit_s,
+            parallel,
         )
-    elseif st.budget_exceeded_flag
-        # ---- HONEST early exit on the wall-clock budget. SKIPS the final
-        # consolidation pass below — it assumes a converged iterate and runs the battery/4Q/
-        # exactness certificates, which are meaningless on a mid-loop, non-consensus point.
-        # `welfare`/`dadp`/`λ`/`exact_maxgap`/`mu_q` are `nothing` BY DESIGN: a `:budget_exceeded`
-        # result never carries a plausible-but-uncertified price — a caller cannot silently
-        # mistake this mid-loop iterate for a certified DADP.
-        return (;
-            welfare = nothing,
-            dadp = nothing,
-            λ = nothing,
-            iters = residuals.iters,
-            residuals = residuals,
-            dso_ctx = dso.ctx,
-            exact_maxgap = nothing,
-            mu_q = nothing,
-            q_devices = Dict{Int, Vector{Float64}}(),
-            reactive_consensus_mode = mode,   # resolved mode recoverable even on early exit
-            status = :budget_exceeded,
+
+        dso = st.dso
+        load_nodes = st.load_nodes
+        residuals = st.residuals
+        agr_by_bus = st.agr_by_bus
+        λ, a, util = st.λ, st.a, st.util
+
+        # ---- FAIL LOUD on the maxiter cap — never return a non-consensus point.
+        # Fires ONLY on genuine non-convergence — NEITHER converged NOR an honest
+        # wall-clock budget exit.
+        if !st.converged_flag && !st.budget_exceeded_flag
+            throw(
+                ConvergenceError(
+                    "solve_admm FAILED to converge: hit maxiter=$maxiter without BOTH the primal residual " *
+                    "‖r‖ ≤ ε_pri AND the dual residual ‖s‖ ≤ ε_dual (last ‖r‖ = $(last(residuals.primal_trace)) " *
+                    "vs ε_pri = $(last(residuals.eps_pri_trace)); last ‖s‖ = $(last(residuals.dual_trace)) vs " *
+                    "ε_dual = $(last(residuals.eps_dual_trace)); ρ=$(st.ρf)). Retune the adaptive-ρ config " *
+                    "(ε_abs/ε_rel/τ/μ/ρ_min/ρ_max) or raise maxiter — the last iterate is NOT a consensus " *
+                    "optimum and is refused (thesis §2.6).";
+                    iterations = maxiter,
+                ),
+            )
+        elseif st.budget_exceeded_flag
+            # ---- HONEST early exit on the wall-clock budget. SKIPS the final
+            # consolidation pass below — it assumes a converged iterate and runs the battery/4Q/
+            # exactness certificates, which are meaningless on a mid-loop, non-consensus point.
+            # `welfare`/`dadp`/`λ`/`exact_maxgap`/`mu_q` are `nothing` BY DESIGN: a `:budget_exceeded`
+            # result never carries a plausible-but-uncertified price — a caller cannot silently
+            # mistake this mid-loop iterate for a certified DADP.
+            result = (;
+                welfare = nothing,
+                dadp = nothing,
+                λ = nothing,
+                iters = residuals.iters,
+                residuals = residuals,
+                dso_ctx = dso.ctx,
+                exact_maxgap = nothing,
+                mu_q = nothing,
+                q_devices = Dict{Int, Vector{Float64}}(),
+                reactive_consensus_mode = mode,   # resolved mode recoverable even on early exit
+                status = :budget_exceeded,
+            )
+        else
+            # A certificate refused at the final consolidation (e.g. the SOC exactness
+            # gate) comes AFTER the loop converged; attach that iteration count to the error so callers can
+            # still report it. Same message and `kind` — the refusal itself is unchanged.
+            result = try
+                _admm_certify(
+                    st,
+                    rmode,
+                    mode,
+                    aggregators,
+                    λ₀,
+                    atol_exact,
+                    rtol_exact,
+                    parallel,
+                )
+            catch err
+                (err isa CertificateError && err.iterations === nothing) || rethrow()
+                throw(
+                    CertificateError(
+                        err.msg;
+                        kind = err.kind,
+                        iterations = residuals.iters,
+                    ),
+                )
+            end
+        end
+    finally
+        if parallel
+            BLAS.set_num_threads(blas0)
+        end
+    end
+    if actor_info !== nothing && result.status === :converged
+        result = (;
+            result...,
+            actor = _actor_report(result, aggregators, actors, actor_info, T, site_slot),
         )
     end
+    return result
+end
 
-    # A certificate refused at the final consolidation (e.g. the SOC exactness
-    # gate) comes AFTER the loop converged; attach that iteration count to the error so callers can
-    # still report it. Same message and `kind` — the refusal itself is unchanged.
-    return try
-        _admm_certify(st, rmode, mode, aggregators, λ₀, atol_exact, rtol_exact)
-    catch err
-        (err isa CertificateError && err.iterations === nothing) || rethrow()
-        throw(CertificateError(err.msg; kind = err.kind, iterations = residuals.iters))
+# Actor-side report appended to a converged result. `welfare` is already SOCIAL
+# (utilities minus λ₀ᵀp_import); the actor objective value and per-portfolio profit are
+# separate fields, computed from each site's published dispatch (net INJECTION, load < 0).
+function _actor_report(result, aggregators, actors, ex, T, site_slot = nothing)
+    np = length(actors)
+    profit_by_actor = zeros(np)
+    retail_wedge = Vector{Any}(nothing, np)
+    for k in eachindex(aggregators)
+        obj = ex.site_objective[k]
+        obj isa ProfitObjective || continue
+        m = _wedge_vec(obj, T)
+        pag = result.agr_dispatch[site_slot === nothing ? aggregators[k].bus : site_slot[k]]
+        a = ex.site_actor[k]
+        profit_by_actor[a] -= sum(m[t] * pag[t] for t in 1:T)
+        retail_wedge[a] = m
     end
+    return (;
+        social_welfare = result.welfare,
+        actor_objective_value = result.welfare - sum(profit_by_actor),
+        profit_by_actor,
+        retail_wedge,
+    )
 end
 
 export solve_admm

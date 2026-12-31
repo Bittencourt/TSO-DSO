@@ -240,6 +240,15 @@ end
             checkpoint_dir = mktempdir(),
         )
     end
+    # An explicit α_x_lb above the derived floor (0.0 here: nonnegative costs) is not a
+    # valid lower bound and is rejected before any solve.
+    @test_throws ArgumentError run_nash!(
+        specs,
+        build_fresh_shared();
+        z0 = z0,
+        integer = (; K = 4, α_x_lb = 0.5),
+        checkpoint_dir = mktempdir(),
+    )
 
     # Inputs the integer path does not read are rejected,
     # never silently ignored. (a) an α bound in master_kwargs (honoured by the

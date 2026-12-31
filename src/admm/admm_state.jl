@@ -112,7 +112,51 @@ mutable struct AdmmState
     budget_exceeded_flag::Bool
     t0_wall_ns::UInt64
     react::Union{Nothing, _LiveState}
+    # Slot id -> feeder bus. Identity over `load_nodes` on the legacy branch; trailing
+    # so the 18-arg positional constructor below keeps working (scripts/profile_ieee8500_*).
+    slot_bus::Dict{Int, Int}
 end
+
+AdmmState(
+    dso,
+    agr_by_bus,
+    load_nodes,
+    T,
+    residuals,
+    λ,
+    c,
+    a,
+    pag_dso_prev,
+    util,
+    p_import,
+    ρf,
+    ρ_frozen,
+    exact_maxgap,
+    converged_flag,
+    budget_exceeded_flag,
+    t0_wall_ns,
+    react,
+) = AdmmState(
+    dso,
+    agr_by_bus,
+    load_nodes,
+    T,
+    residuals,
+    λ,
+    c,
+    a,
+    pag_dso_prev,
+    util,
+    p_import,
+    ρf,
+    ρ_frozen,
+    exact_maxgap,
+    converged_flag,
+    budget_exceeded_flag,
+    t0_wall_ns,
+    react,
+    Dict{Int, Int}(j => j for j in load_nodes),
+)
 
 # ---- hook: state allocation ---------------------------------------------------------------------
 _react_state(::Union{_ReactiveOff, _ReactiveCertified}, load_nodes, T, ρ_q) = nothing
@@ -129,7 +173,16 @@ end
 # ---- hook: AGR solve ----------------------------------------------------------------------------
 # `final = false`: mid-loop (check_battery = false, strict = false). `final = true`: the converged
 # consolidation re-solve (battery + 4Q certificates, interior-point-loosened literals).
-function _react_agr_solve!(
+#
+# TASK-SAFE GRAIN SPLIT (threaded executor): each solve is split into
+# `_react_agr_solve_only` — reads ONLY per-j / loop-invariant state and touches ONLY this
+# aggregator's own JuMP model, NO `st`/`ls` writes, so it is safe inside a `Threads.@spawn`
+# task — and `_react_agr_apply!` — exactly the original `st` writes in the original order,
+# always executed in the SERIAL join region (single writer; no Dict races).
+# `_react_agr_solve!` composes the two back-to-back, so the serial executor's per-aggregator
+# statement sequence (solve, then write) is IDENTICAL to before and the float-order contract
+# in this file's header is untouched.
+function _react_agr_solve_only(
     ::Union{_ReactiveOff, _ReactiveCertified},
     st::AdmmState,
     j::Int;
@@ -146,6 +199,9 @@ function _react_agr_solve!(
             check_battery = true,
             battery_on_violation = _batt_on_violation(st),
             τ_batt = 1e-3,
+            check_ev = true,
+            τ_ev = TAU_EV_ADMM,
+            ev_on_violation = _batt_on_violation(st),
             strict = false,
             check_4q = has_4q,
             report_4q = _report_4q(st),
@@ -155,12 +211,10 @@ function _react_agr_solve!(
     else
         solve_agr!(agr, st.λ[j], st.c[j], st.ρf; check_battery = false, strict = false)
     end
-    st.a[j] = r.pag
-    st.util[j] = r.utility
     return r
 end
 
-function _react_agr_solve!(
+function _react_agr_solve_only(
     ::_ReactiveLive,
     st::AdmmState,
     j::Int;
@@ -181,6 +235,9 @@ function _react_agr_solve!(
             check_battery = true,
             battery_on_violation = _batt_on_violation(st),
             τ_batt = 1e-3,
+            check_ev = true,
+            τ_ev = TAU_EV_ADMM,
+            ev_on_violation = _batt_on_violation(st),
             strict = false,
             check_4q = has_4q,
             report_4q = _report_4q(st),
@@ -200,12 +257,43 @@ function _react_agr_solve!(
             strict = false,
         )
     end
+    return r
+end
+
+# Apply grain — exactly the original writes in the original order (SERIAL region only).
+function _react_agr_apply!(
+    ::Union{_ReactiveOff, _ReactiveCertified},
+    st::AdmmState,
+    j::Int,
+    r;
+    final::Bool = false,
+)
+    st.a[j] = r.pag
+    st.util[j] = r.utility
+    return r
+end
+
+function _react_agr_apply!(::_ReactiveLive, st::AdmmState, j::Int, r; final::Bool = false)
+    agr = st.agr_by_bus[j]
+    ls = st.react
     st.a[j] = r.pag
     st.util[j] = r.utility
     if !final
         ls.b[j] = value.(agr.qag_live)
     end
     return r
+end
+
+# Composed serial grain: solve, then apply — the exact pre-split statement sequence.
+function _react_agr_solve!(
+    rmode::_ReactiveMode,
+    st::AdmmState,
+    j::Int;
+    final::Bool = false,
+    has_4q::Bool = false,
+)
+    r = _react_agr_solve_only(rmode, st, j; final = final, has_4q = has_4q)
+    return _react_agr_apply!(rmode, st, j, r; final = final)
 end
 
 # ---- hook: DSO objective-coefficient prepare (LIVE drives dso.qag; `b`, never `d`) --------------
@@ -384,6 +472,11 @@ function _react_certify_q!(::Union{_ReactiveCertified, _ReactiveLive}, dso)
     return nothing
 end
 
+# PRIMARY slots in ascending id order: the slot whose id is its bus (the first site at a bus).
+# On the legacy branch (slot_bus == identity) this is exactly `load_nodes`. Published per-bus
+# rows (`dadp`, `mu_q`) are the primary slot's, so their shape is `(n_load_nodes, T)`.
+_primary_slots(st::AdmmState) = Int[j for j in st.load_nodes if st.slot_bus[j] == j]
+
 # ---- hook: published reactive outputs `(mu_q, q_devices)` ---------------------------------------
 _react_outputs(::Union{_ReactiveOff, _ReactiveCertified}, st, agr_by_bus) =
     (nothing, nothing)
@@ -394,14 +487,63 @@ function _react_outputs(::_ReactiveLive, st::AdmmState, agr_by_bus)
     # SIGN CONVENTION: internal `μq[j]` converges to the NEGATED `dual(:balance_q[j])` (same
     # relationship as `λ` to `dual(:balance_p)`); reported `mu_q` is the negation, in the same
     # ascending-bus order as `λ_mat`. Never compare an individual FourQuadBESS `q` trajectory.
-    mu_q_mat = reduce(vcat, (permutedims(-st.react.μq[j]) for j in load_nodes))
+    # One row per BUS: the primary slots (slot id == bus id; every slot on the legacy branch).
+    mu_q_mat = reduce(vcat, (permutedims(-st.react.μq[j]) for j in _primary_slots(st)))
     q_devices = Dict{Int, Vector{Float64}}()
     for j in load_nodes
-        for v in agr_by_bus[j].ctx.agg_device_vars[j]
-            if haskey(v, :p_ch) && haskey(v, :p_dch) && haskey(v, :q)
-                q_devices[j] = Float64[value(v.q[t]) for t in 1:T]
-            end
+        # Trait-routed publish selection: an entry is published iff its PAIRED type
+        # (same bus, same index — both appended by `Aggregator.contribute!`'s per-device
+        # loop) has `storage_kind === :four_quadrant`. Entries WITHOUT type provenance
+        # (hand-built test contexts) fall back to the legacy var-shape sniff via
+        # `_stash_entry_has_kind` (CapabilityTraits.jl), so existing fixtures classify
+        # identically — and a future EV's vars (p_ch/p_dch, no q) can never be published
+        # here regardless of shape.
+        # The AGR-OPT stashes its devices under ITS aggregator bus; a slot id is that bus only
+        # for the primary slot (`slot_bus[j] == j` on the legacy branch), so index with it.
+        varlist = agr_by_bus[j].ctx.agg_device_vars[st.slot_bus[j]]
+        types = get(agr_by_bus[j].ctx.agg_device_types, st.slot_bus[j], nothing)
+        for (i, v) in enumerate(varlist)
+            _stash_entry_has_kind(
+                types,
+                v,
+                i,
+                :four_quadrant,
+                v -> haskey(v, :p_ch) && haskey(v, :p_dch) && haskey(v, :q),
+            ) || continue
+            q_devices[j] = Float64[value(v.q[t]) for t in 1:T]
         end
     end
     return (mu_q_mat, q_devices)
+end
+
+# ---- hook: per-aggregator additive result keys (PAR-05) -----------------------------------------
+# ALWAYS populated at certify time — no `nothing`/`missing` variants (the data exists at
+# certify time by construction, in EVERY reactive mode). Keys are the per-bus `Dict`
+# precedent of `_react_outputs`, keyed over `load_nodes` in ascending bus order.
+#
+# SIGN/LAYOUT CONVENTIONS (matching the published keys they mirror):
+#   - `agr_prices[j]` is the PUBLISHED per-slot price for bus j — the negated internal
+#     multiplier row, exactly `_admm_certify`'s `λ_mat = −λ` convention, so
+#     `agr_prices[j] == dadp[row_of_j, :]` (row_of_j = the index of j in `load_nodes`).
+#   - `agr_import[j]`: `st.p_import` is the SINGLE network-level frontier exchange at
+#     `feeder.root` (`build_dso_opt`'s free-sign `p_import[t]`), NOT a per-bus quantity —
+#     every aggregator is keyed to that shared per-slot profile (the honest layout of the
+#     state; there is no per-bus import decomposition in AdmmState).
+# Slot branch (ACTOR-03): every key is keyed by SLOT id (== the bus for the primary slot, so
+# 1:1 populations are unchanged); `slot_bus`/`slot_actor` (added by `_admm_certify`) map a slot
+# id to its feeder bus and portfolio.
+function _agr_result_keys(st::AdmmState)
+    load_nodes = st.load_nodes
+    T = st.T
+    agr_dispatch = Dict{Int, Vector{Float64}}(
+        j => Float64[value(st.agr_by_bus[j].pag[t]) for t in 1:T] for j in load_nodes
+    )
+    agr_utility = Dict{Int, Float64}(j => Float64(st.util[j]) for j in load_nodes)
+    agr_import = Dict{Int, Vector{Float64}}(
+        j => Float64[st.p_import[t] for t in 1:T] for j in load_nodes
+    )
+    agr_prices = Dict{Int, Vector{Float64}}(
+        j => Float64[-st.λ[j][t] for t in 1:T] for j in load_nodes
+    )
+    return (; agr_dispatch, agr_utility, agr_import, agr_prices)
 end

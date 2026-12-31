@@ -13,11 +13,7 @@ using TSODSO: Bus, Branch, Feeder
 const FIT_T = 4
 
 function fit_fixture_feeder()
-    buses = [
-        Bus(1, 0.95, 1.05, true),
-        Bus(2, 0.95, 1.05, false),
-        Bus(3, 0.95, 1.05, false),
-    ]
+    buses = [Bus(1, 0.95, 1.05, true), Bus(2, 0.95, 1.05, false), Bus(3, 0.95, 1.05, false)]
     branches = [Branch(1, 2, 0.02, 0.03, 10.0), Branch(2, 3, 0.02, 0.03, 10.0)]
     return Feeder(buses, branches, 1)
 end

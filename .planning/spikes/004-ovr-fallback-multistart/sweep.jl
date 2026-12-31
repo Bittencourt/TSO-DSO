@@ -25,27 +25,64 @@ const T = 24
 
 # --- Inline fixture replication (verified against test/fixtures_phase4.jl at review time) ---
 const TEMPERATURE = Float64[
-    19, 18, 17, 16, 16, 17, 19, 21, 23, 26, 28, 30,
-    31, 32, 32, 31, 29, 27, 25, 23, 22, 21, 20, 19,
+    19,
+    18,
+    17,
+    16,
+    16,
+    17,
+    19,
+    21,
+    23,
+    26,
+    28,
+    30,
+    31,
+    32,
+    32,
+    31,
+    29,
+    27,
+    25,
+    23,
+    22,
+    21,
+    20,
+    19,
 ]
 const MEM_PRICE = Float64[
-    3.8, 3.7, 3.6, 3.6, 3.7, 4.0, 4.8, 5.8, 6.5, 6.2, 5.9, 5.7,
-    5.6, 5.8, 6.0, 6.8, 8.2, 9.0, 8.6, 7.4, 6.2, 5.2, 4.4, 4.0,
+    3.8,
+    3.7,
+    3.6,
+    3.6,
+    3.7,
+    4.0,
+    4.8,
+    5.8,
+    6.5,
+    6.2,
+    5.9,
+    5.7,
+    5.6,
+    5.8,
+    6.0,
+    6.8,
+    8.2,
+    9.0,
+    8.6,
+    7.4,
+    6.2,
+    5.2,
+    4.4,
+    4.0,
 ]
 const BATT_λ_MIN = 3.8
 const BATT_λ_MED = 6.2
 const BATT_λ_MAX = 8.9
 
 function high_pv_feeder()
-    buses = [
-        Bus(1, 0.95, 1.05, true),
-        Bus(2, 0.95, 1.05, false),
-        Bus(3, 0.95, 1.05, false),
-    ]
-    branches = [
-        Branch(1, 2, 0.05, 0.05, 99.0),
-        Branch(2, 3, 0.05, 0.05, 99.0),
-    ]
+    buses = [Bus(1, 0.95, 1.05, true), Bus(2, 0.95, 1.05, false), Bus(3, 0.95, 1.05, false)]
+    branches = [Branch(1, 2, 0.05, 0.05, 99.0), Branch(2, 3, 0.05, 0.05, 99.0)]
     return Feeder(buses, branches, 1)
 end
 
@@ -56,10 +93,21 @@ function build_high_pv_aggregators(feeder; seed::Integer = 20260406, pv_scale::R
             prof = generate_profiles(seed = seed + bus, T = T)
             Ppv = Float64[pv_scale * p for p in prof.pv]
             Pdc = Float64[0.2 * d for d in prof.demand]
-            therm = Thermostatic(bus, 0.2, 0.05, 15.0, 30.0, 22.0, 0.0, 1.0, 0.5, TEMPERATURE)
+            therm =
+                Thermostatic(bus, 0.2, 0.05, 15.0, 30.0, 22.0, 0.0, 1.0, 0.5, TEMPERATURE)
             defer = Deferrable(bus, 8, 16, 1.0, 0.5, 0.5)
             batt = PVBattery(
-                bus, 0.95, 1.0, 0.1, 0.0, 0.2, 0.1, BATT_λ_MIN, BATT_λ_MED, BATT_λ_MAX, Ppv,
+                bus,
+                0.95,
+                1.0,
+                0.1,
+                0.0,
+                0.2,
+                0.1,
+                BATT_λ_MIN,
+                BATT_λ_MED,
+                BATT_λ_MAX,
+                Ppv,
             )
             Aggregator(bus, 0.95, [therm, defer, batt], Pdc)
         end for bus in 2:N
@@ -106,7 +154,11 @@ println("Wrote ", csv_path)
 
 # --- Positive control (CONVENTIONS.md: every sweep must contain a known control) ---
 if report.max_cost_spread < 1e-2
-    println("POSITIVE CONTROL PASSED: max_cost_spread = $(report.max_cost_spread) < 1e-2 — the 5 Ipopt variants agree; no local-optimum artifact masking instability.")
+    println(
+        "POSITIVE CONTROL PASSED: max_cost_spread = $(report.max_cost_spread) < 1e-2 — the 5 Ipopt variants agree; no local-optimum artifact masking instability.",
+    )
 else
-    println("POSITIVE CONTROL FAILED: max_cost_spread = $(report.max_cost_spread) >= 1e-2 — a genuine finding, document honestly in README.md, do not discard.")
+    println(
+        "POSITIVE CONTROL FAILED: max_cost_spread = $(report.max_cost_spread) >= 1e-2 — a genuine finding, document honestly in README.md, do not discard.",
+    )
 end

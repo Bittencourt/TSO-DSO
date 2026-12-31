@@ -8,21 +8,32 @@
                 TSODSO ReactiveMode
                 AbstractFeeder Branch Bus Feeder MeshedFeeder ieee13_modified ieee123_modified
                 ieee8500_modified ieee8500_mv_modified generate_profiles assert_radial
-                AbstractDevice Aggregator Deferrable FixedCapacitor FourQuadBESS Interruptible
+                AbstractDevice Aggregator Deferrable ElectricVehicle HeatPump SmartInverterPV FixedCapacitor FourQuadBESS Interruptible
                 PVBattery Thermostatic
+                PartialCompliance OptOut Rebound BehaviourSpec apply_behaviour
+                AbstractActorObjective WelfareObjective ProfitObjective Portfolio actor_efficiency
                 AbstractPowerFlow ACPowerFlow ConvexBranchFlow DCPowerFlow LinDistFlow
                 MeshedFlow RestrictedBranchFlow
                 ModelContext contribute! add_to_residual! register_constraint! add_to_objective!
-                TSODSOError CertificateError ConvergenceError SolveFailedError assert_solved!
-                assert_no_slack
+                TSODSOError CertificateError ConvergenceError SolveFailedError
+                UnconvergedAdmmError assert_solved! assert_no_slack
                 ProblemClass select_optimizer SMAX_NO_LIMIT
                 solve_welfare solve_toy_dc solve_linear operational_oracle assert_socp_exact!
                 assert_ac_exact! assert_restriction_exact! certify_angle_recoverable!
-                assert_4q_complementarity! assert_battery_complementarity! socp_relaxation_gap
+                assert_4q_complementarity! assert_battery_complementarity! assert_ev_complementarity!
+                socp_relaxation_gap
                 extract_dlmp decompose_dlmp DlmpDecomposition economic_direction_checks
                 welfare_accounting fit_baseline
                 solve_admm AdmmResiduals build_agr_opt build_dso_opt AgrOpt DsoOpt solve_agr!
                 solve_dso!
+                SettlementLedger build_settlement_ledger ledger_residual
+                SettlementInput settlement_input
+                revenue_neutral_flat revenue_neutral_tou flat_prices tou_prices default_tou_bins
+                price_taker_dispatch price_taker_dispatches
+                FeasibilityStatus ac_feasibility_status
+                gini theil atkinson palma load_terciles equity_breakdown rebound
+                compare_tariffs
+                AbstractCoordination PriceBased FlexMarket clear_flex_market
                 Scenario ScenarioResult run_scenario run_and_store scenario_filename run_sweep
                 collate_summary run_mpc run_stochastic ADMM Centralized MPC Stochastic
                 AbstractStrategy
@@ -63,6 +74,10 @@
     @test isdefined(TSODSO, :record!)
     @test isdefined(TSODSO, :converged)
     unexported = (
+        :Actor,
+        :_BEH_TAG_OPTOUT,
+        :_device_baseline,
+        :baseline_net_load,
         :BendersMaster,
         :BendersMasterInteger,
         :BilevelKKT,
@@ -91,6 +106,7 @@
         :SCSChoice,
         :SOCP,
         :StochasticOosHarness,
+        :Transfer,
         :Z_base,
         :ac_dual_fallback_price,
         :ac_recheck_incumbent,

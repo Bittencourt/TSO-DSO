@@ -2,19 +2,28 @@
 #
 # SEAM: meshed SOCP branch-flow formulation.
 #
-# `MeshedFlow <: AbstractPowerFlow` -- a thin DELEGATION to `ConvexBranchFlow.contribute!`
-# (the `RestrictedBranchFlow` precedent, src/powerflow/RestrictedBranchFlow.jl:174-175),
-# with NO new model-time constraint. Key finding: the
-# `ConvexBranchFlow.contribute!` KCL/v-drop/rotated-cone/exactness-copy/apparent-power-cone
-# constraint set is ALREADY graph-generic -- every loop iterates `1:nB` and accumulates via
-# `br.to == j` / `br.from == j` predicates, with zero tree-order or parent/child assumption
-# anywhere (see ConvexBranchFlow.jl:213-227 for the KCL accumulation this delegates to).
-# Handed a `MeshedFeeder` (nB > N-1), it builds a mathematically well-posed SOCP relaxation
-# without any code change -- the ONLY thing that previously stood in the way was
-# `Feeder`'s own `assert_radial` gate (resolved by `MeshedFeeder` +
-# `assert_connected`).
+# `MeshedFlow <: AbstractPowerFlow` -- the standard ANGLE-RELAXED SOC branch-flow relaxation
+# of a meshed network (Farivar & Low 2013, arXiv:1204.4865). It reuses the shared SOCP body
+# of `ConvexBranchFlow` (`_contribute_convex!`) with `exactness_copy = false`: rotated cone
+# (thesis 3.39), true voltage drop (3.33), per-bus KCL (3.31/3.32), squared-voltage bounds
+# on `v`, and the apparent-power cones (3.36) -- but NO LinDistFlow exactness copy (no `v̂`,
+# no `v̂` bounds 3.45, no `cpydrop` 3.43). That body is graph-generic: every loop iterates
+# `1:nB` and accumulates via `br.to == j` / `br.from == j` predicates, with no tree-order or
+# parent/child assumption, so a `MeshedFeeder` (nB > N-1, gated by `assert_connected`
+# instead of `assert_radial`) is handled without any mesh-specific constraint code.
 #
-# WHY there is no new model-time constraint here (the resolution): a genuine loop-closure
+# WHY the exactness copy is omitted: the copy is a radial device. On a loop BOTH `v` and
+# `v̂` must close, and subtracting the two drop recursions (3.33 vs 3.43) around any cycle
+# cancels the `2(rP+xQ)` terms and leaves `Σ_b σ_b (r_b²+x_b²) l_b = 0` (σ_b = ±1, the
+# branch orientation relative to the traversal). AC physics does NOT imply this: KVL around
+# a loop is a statement about complex voltage drops (i.e. angles), not a balance of
+# `|z|²·l` terms. An earlier version delegated the full radial body, copy included; that
+# spurious identity forced `l = 0` (hence `P = Q = 0`) on any consistently oriented cycle
+# -- the literal 3-bus triangle was INFEASIBLE -- and imposed an artificial loss balance
+# between the two paths of the diamond fixture. Without the copy both topologies solve.
+#
+# WHY there is no new model-time loop constraint here (the resolution): a genuine
+# loop-closure
 # condition ("the implied voltage-angle differences sum to zero mod 2π around every
 # independent cycle" -- Farivar-Low's angle recovery condition, arXiv:1204.4865) is a
 # NONCONVEX trigonometric identity in angles this branch-flow model has ALREADY eliminated
@@ -41,14 +50,22 @@ subtype, drop-in interchangeable with [`ConvexBranchFlow`](@ref)/[`RestrictedBra
 by dispatch alone (swapping it as the `pf` argument to [`solve_welfare`](@ref) touches
 neither device nor assembly code -- there is no `if formulation ==` branching anywhere).
 
-**Mechanism:** [`contribute!`](@ref) delegates ENTIRELY to
-`contribute!(ConvexBranchFlow(), ctx, feeder; T)` -- the exact same rotated-cone (3.39),
-true voltage-drop (3.33), exactness-copy drop (3.43), apparent-power cone (3.36), and
-per-bus KCL accumulation (3.31/3.32) that formulation already builds. Zero new
-constraint-writing code exists here: direct code reading of `ConvexBranchFlow.contribute!`
-(src/powerflow/ConvexBranchFlow.jl:213-227) confirms its KCL loop is a full signed-incidence
-Kirchhoff sum over EVERY branch, correct for any graph (tree or not) -- no BFS, no
-parent/child recursion, no tree-order assumption anywhere in that file.
+**Mechanism:** [`contribute!`](@ref) calls the shared SOCP body of
+[`ConvexBranchFlow`](@ref) with `exactness_copy = false`, i.e. the standard angle-relaxed
+SOC branch-flow relaxation of a meshed network (Farivar & Low 2013): rotated cone (3.39),
+true voltage drop (3.33), per-bus KCL (3.31/3.32), squared-voltage bounds on `v`, and the
+apparent-power cone (3.36). The KCL loop is a full signed-incidence Kirchhoff sum over
+EVERY branch, correct for any graph (tree or not) -- no BFS, no parent/child recursion.
+
+**Why the LinDistFlow exactness copy (`v̂`, 3.43/3.45) is omitted:** on a loop both `v` and
+`v̂` must close, and subtracting the two drop recursions around any cycle forces
+`Σ_b σ_b (r_b²+x_b²) l_b = 0` (σ_b = ±1, branch orientation around the cycle). AC physics
+does not imply this -- KVL around a loop constrains complex voltage drops (angles), not a
+balance of `|z|²·l` terms. Keeping the copy (as an earlier version did) forced `l = 0`,
+hence `P = Q = 0`, on any consistently oriented cycle (the literal 3-bus triangle was
+infeasible) and imposed an artificial loss balance on the parallel paths of a diamond.
+Consequently no `:cpydrop` constraint is registered on a meshed context, and the radial-only
+`decompose_dlmp` refuses one with an `ArgumentError`.
 
 **Why "explicit cycle/loop consistency" (a hard design constraint) is NOT a
 constraint added here:** a genuine loop-closure condition is a nonconvex trigonometric
@@ -69,14 +86,19 @@ struct MeshedFlow <: AbstractPowerFlow end
 """
     contribute!(pf::MeshedFlow, ctx::ModelContext, feeder; T::Int=1)
 
-Write the SOCP DistFlow branch/voltage terms by pure delegation to
-[`contribute!(::ConvexBranchFlow, …)`](@ref) -- bit-for-bit identical KCL/v-drop/rotated-cone/
-exactness-copy/apparent-power-cone constraint set, since that constraint set is ALREADY
-graph-generic (see [`MeshedFlow`](@ref)'s docstring). Adds NOTHING beyond a provenance
-stash: `ctx.meta[:formulation] = :MeshedFlow`. Returns `ctx`.
+Write the angle-relaxed SOC branch-flow terms of a meshed network through the shared SOCP
+body of [`contribute!(::ConvexBranchFlow, …)`](@ref), called with `exactness_copy = false`:
+KCL, true voltage drop, rotated cone, `v` bounds and apparent-power cone, with no
+LinDistFlow exactness copy (see [`MeshedFlow`](@ref)'s docstring for why the copy is wrong
+on a loop). Stashes `ctx.pf_vars = (; v, P, Q, l)` (no `v̂`) and the provenance marker
+`ctx.meta[:formulation] = :MeshedFlow`; no `:cpydrop` constraint is registered. Loop
+consistency is certified only a posteriori by [`certify_angle_recoverable!`](@ref). Returns
+`ctx`.
 """
 function contribute!(pf::MeshedFlow, ctx::ModelContext, feeder::AbstractFeeder; T::Int = 1)
-    _contribute_convex!(ConvexBranchFlow(), ctx, feeder; T = T)
+    # No exactness copy on a mesh: the radial copy imposes a non-physical loop identity
+    # (see `_contribute_convex!`).
+    _contribute_convex!(ConvexBranchFlow(), ctx, feeder; T = T, exactness_copy = false)
     ctx.meta[:formulation] = :MeshedFlow   # provenance for the angle-recoverability certificate
     ctx.pf = pf
     return ctx

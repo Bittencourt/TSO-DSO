@@ -37,7 +37,9 @@ println("Phase 30-02 (BILEV-05) — T>1 α_op_lb/α_x_lb repo-wide audit")
 println("=" ^ 100)
 
 println()
-println("--- Step 1: independent T>1 call-site census (test/test_planning_*.jl, 10 files) ---")
+println(
+    "--- Step 1: independent T>1 call-site census (test/test_planning_*.jl, 10 files) ---",
+)
 println()
 
 # Re-derive the census from first principles: grep every α_op_lb= line and every T=<n>
@@ -61,16 +63,14 @@ println()
 #     direct grep of every call site in that file).
 #
 # found T>1 call-site shapes (file, line, T, α_op_lb, α_x_lb, "reached via"):
-t_gt1_sites = [
-    (
-        file = "test_planning_hardening.jl",
-        line = 267,
-        T = 8,
-        α_op_lb = -50.0,
-        α_x_lb = 0.0,
-        reached_via = "solve_stackelberg!'s master_kwargs (NOT a direct build_master(...) call)",
-    ),
-]
+t_gt1_sites = [(
+    file = "test_planning_hardening.jl",
+    line = 267,
+    T = 8,
+    α_op_lb = -50.0,
+    α_x_lb = 0.0,
+    reached_via = "solve_stackelberg!'s master_kwargs (NOT a direct build_master(...) call)",
+),]
 
 for site in t_gt1_sites
     println(
@@ -88,13 +88,15 @@ println(
 println()
 println("--- Step 1b: src/ call-site census (solve_stackelberg!/build_master) ---")
 println()
-println("  src/planning/benders.jl:741  `master = master === nothing ? build_master(; " *
-        "master_kwargs..., T = T) : master` — the SOLE build_master call site inside " *
-        "solve_stackelberg! itself; carries no literal of its own (forwards " *
-        "master_kwargs). TODAY (before plan 30-04 lands) this call passes no " *
-        "bounds_ctx, so its α_op_lb/α_x_lb resolution is the byte-identical explicit-" *
-        "value path; plan 30-04 makes solve_stackelberg! ALWAYS construct and pass " *
-        "bounds_ctx here, making this call's α_op_lb LIVE-VALIDATED at build time.")
+println(
+    "  src/planning/benders.jl:741  `master = master === nothing ? build_master(; " *
+    "master_kwargs..., T = T) : master` — the SOLE build_master call site inside " *
+    "solve_stackelberg! itself; carries no literal of its own (forwards " *
+    "master_kwargs). TODAY (before plan 30-04 lands) this call passes no " *
+    "bounds_ctx, so its α_op_lb/α_x_lb resolution is the byte-identical explicit-" *
+    "value path; plan 30-04 makes solve_stackelberg! ALWAYS construct and pass " *
+    "bounds_ctx here, making this call's α_op_lb LIVE-VALIDATED at build time.",
+)
 println(
     "  src/planning/nash.jl:475     `run_nash!` calls `solve_stackelberg!(...; " *
     "master_kwargs = spec.master_kwargs, follower = DistributorView(shared, i), " *
@@ -146,9 +148,17 @@ try
         agg = TSODSO.Aggregator(2, 0.9, [dev], zeros(T))
         λ₀ = fill(4.0, T)
 
-        derived_op =
-            TSODSO.derive_alpha_op_lb(feeder, LinDistFlow(), [agg]; λ₀ = λ₀, T = T, y_max = 8.0)
-        verdict_op = site.α_op_lb > derived_op + TSODSO.ALPHA_LB_REJECTION_TOL ? "REJECTED" : "accepted"
+        derived_op = TSODSO.derive_alpha_op_lb(
+            feeder,
+            LinDistFlow(),
+            [agg];
+            λ₀ = λ₀,
+            T = T,
+            y_max = 8.0,
+        )
+        verdict_op =
+            site.α_op_lb > derived_op + TSODSO.ALPHA_LB_REJECTION_TOL ? "REJECTED" :
+            "accepted"
 
         derived_x = TSODSO.derive_alpha_x_lb(;
             T = T,
@@ -157,11 +167,17 @@ try
             c_inv = 1.0,
             c_op = fill(0.5, T),
         )
-        verdict_x = site.α_x_lb > derived_x + TSODSO.ALPHA_LB_REJECTION_TOL ? "REJECTED" : "accepted"
+        verdict_x =
+            site.α_x_lb > derived_x + TSODSO.ALPHA_LB_REJECTION_TOL ? "REJECTED" :
+            "accepted"
 
         println("  $(site.file):$(site.line)  T=$T")
-        println("    α_op_lb: literal=$(site.α_op_lb)  derived=$derived_op  VERDICT=$verdict_op")
-        println("    α_x_lb:  literal=$(site.α_x_lb)  derived=$derived_x  VERDICT=$verdict_x")
+        println(
+            "    α_op_lb: literal=$(site.α_op_lb)  derived=$derived_op  VERDICT=$verdict_op",
+        )
+        println(
+            "    α_x_lb:  literal=$(site.α_x_lb)  derived=$derived_x  VERDICT=$verdict_x",
+        )
     end
 catch e
     global exit_code = 1

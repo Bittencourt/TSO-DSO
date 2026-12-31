@@ -59,10 +59,30 @@ end
 
 function mesh_aggregators()
     therm2 = TSODSO.Thermostatic(
-        2, 0.0, 1.0, 20.0, 20.0, 20.0, P2_LOAD, P2_LOAD, 0.5, [20.0]; φ = 1.0,
+        2,
+        0.0,
+        1.0,
+        20.0,
+        20.0,
+        20.0,
+        P2_LOAD,
+        P2_LOAD,
+        0.5,
+        [20.0];
+        φ = 1.0,
     )
     therm3 = TSODSO.Thermostatic(
-        3, 0.0, 1.0, 20.0, 20.0, 20.0, P3_LOAD, P3_LOAD, 0.5, [20.0]; φ = 1.0,
+        3,
+        0.0,
+        1.0,
+        20.0,
+        20.0,
+        20.0,
+        P3_LOAD,
+        P3_LOAD,
+        0.5,
+        [20.0];
+        φ = 1.0,
     )
     return [
         TSODSO.Aggregator(2, 0.95, [therm2], [0.0]),
@@ -88,8 +108,30 @@ const LAMBDA0_2BUS = 4.0
 
 function temperature_profile()
     return Float64[
-        19, 18, 17, 16, 16, 17, 19, 21, 23, 26, 28, 30,
-        31, 32, 32, 31, 29, 27, 25, 23, 22, 21, 20, 19,
+        19,
+        18,
+        17,
+        16,
+        16,
+        17,
+        19,
+        21,
+        23,
+        26,
+        28,
+        30,
+        31,
+        32,
+        32,
+        31,
+        29,
+        27,
+        25,
+        23,
+        22,
+        21,
+        20,
+        19,
     ]
 end
 
@@ -108,11 +150,30 @@ function build_two_bus_aggregators(feeder; seed::Integer = SEED_2BUS)
     Pdc = Float64[LOAD_SCALE_2BUS * d for d in prof.demand]
 
     therm = TSODSO.Thermostatic(
-        bus, 0.2, 0.05, 15.0, 30.0, 22.0, 0.0, 1.0, 0.5, temperature_profile(),
+        bus,
+        0.2,
+        0.05,
+        15.0,
+        30.0,
+        22.0,
+        0.0,
+        1.0,
+        0.5,
+        temperature_profile(),
     )
     defer = TSODSO.Deferrable(bus, 8, 16, 1.0, 0.5, 0.5)
     batt = TSODSO.PVBattery(
-        bus, 0.95, 1.0, 0.1, 0.0, 0.2, 0.1, BATT_λ_MIN, BATT_λ_MED, BATT_λ_MAX, Ppv,
+        bus,
+        0.95,
+        1.0,
+        0.1,
+        0.0,
+        0.2,
+        0.1,
+        BATT_λ_MIN,
+        BATT_λ_MED,
+        BATT_λ_MAX,
+        Ppv,
     )
     return [TSODSO.Aggregator(bus, 0.90, [therm, defer, batt], Pdc)]
 end
@@ -133,8 +194,30 @@ const LAMBDA0_STOCH = 4.0
 
 function temperature_profile(Tsteps::Int = T)
     full = Float64[
-        19, 18, 17, 16, 16, 17, 19, 21, 23, 26, 28, 30,
-        31, 32, 32, 31, 29, 27, 25, 23, 22, 21, 20, 19,
+        19,
+        18,
+        17,
+        16,
+        16,
+        17,
+        19,
+        21,
+        23,
+        26,
+        28,
+        30,
+        31,
+        32,
+        32,
+        31,
+        29,
+        27,
+        25,
+        23,
+        22,
+        21,
+        20,
+        19,
     ]
     return Float64[full[mod1(t, length(full))] for t in 1:Tsteps]
 end
@@ -154,11 +237,29 @@ function stoch_scenario_aggregators(feeder, seed::Integer; Tsteps::Int = T)
     Pdc = Float64[LOAD_SCALE_STOCH * d for d in prof.demand]
 
     therm = TSODSO.Thermostatic(
-        bus, 0.2, 0.05, 15.0, 30.0, 22.0, 0.0, 1.0, 0.5, temperature_profile(Tsteps),
+        bus,
+        0.2,
+        0.05,
+        15.0,
+        30.0,
+        22.0,
+        0.0,
+        1.0,
+        0.5,
+        temperature_profile(Tsteps),
     )
     batt = TSODSO.PVBattery(
-        bus, 0.95, 1.0, 0.1 * LOAD_SCALE_STOCH, 0.0, 0.4 * LOAD_SCALE_STOCH,
-        0.2 * LOAD_SCALE_STOCH, BATT_λ_MIN, BATT_λ_MED, BATT_λ_MAX, Ppv,
+        bus,
+        0.95,
+        1.0,
+        0.1 * LOAD_SCALE_STOCH,
+        0.0,
+        0.4 * LOAD_SCALE_STOCH,
+        0.2 * LOAD_SCALE_STOCH,
+        BATT_λ_MIN,
+        BATT_λ_MED,
+        BATT_λ_MAX,
+        Ppv,
     )
     return [TSODSO.Aggregator(bus, 0.90, [therm, batt], Pdc)]
 end
@@ -179,15 +280,59 @@ const DEV_SCALE_IEEE123 = 0.05 * (0.05 / 0.03)
 
 function temperature_profile()
     return Float64[
-        19, 18, 17, 16, 16, 17, 19, 21, 23, 26, 28, 30,
-        31, 32, 32, 31, 29, 27, 25, 23, 22, 21, 20, 19,
+        19,
+        18,
+        17,
+        16,
+        16,
+        17,
+        19,
+        21,
+        23,
+        26,
+        28,
+        30,
+        31,
+        32,
+        32,
+        31,
+        29,
+        27,
+        25,
+        23,
+        22,
+        21,
+        20,
+        19,
     ]
 end
 
 function ieee123_lambda0()
     return Float64[
-        3.8, 3.7, 3.6, 3.6, 3.7, 4.0, 4.8, 5.8, 6.5, 6.2, 5.9, 5.7,
-        5.6, 5.8, 6.0, 6.8, 8.2, 9.0, 8.6, 7.4, 6.2, 5.2, 4.4, 4.0,
+        3.8,
+        3.7,
+        3.6,
+        3.6,
+        3.7,
+        4.0,
+        4.8,
+        5.8,
+        6.5,
+        6.2,
+        5.9,
+        5.7,
+        5.6,
+        5.8,
+        6.0,
+        6.8,
+        8.2,
+        9.0,
+        8.6,
+        7.4,
+        6.2,
+        5.2,
+        4.4,
+        4.0,
     ]
 end
 
@@ -208,25 +353,51 @@ function _house_aggregator(
     Pdc = Float64[load_scale * d for d in prof.demand]
 
     therm = TSODSO.Thermostatic(
-        bus, 0.2, 0.05, 15.0, 30.0, 22.0, 0.0, 1.0 * dev_scale, 0.5, temperature_profile(),
+        bus,
+        0.2,
+        0.05,
+        15.0,
+        30.0,
+        22.0,
+        0.0,
+        1.0 * dev_scale,
+        0.5,
+        temperature_profile(),
     )
     defer = TSODSO.Deferrable(bus, 8, 16, 1.0 * dev_scale, 0.5 * dev_scale, 0.5)
     batt = TSODSO.PVBattery(
-        bus, 0.95, 1.0, batt_pmax, 0.0, batt_emax, batt_soc0,
-        BATT_λ_MIN, BATT_λ_MED, BATT_λ_MAX, Ppv,
+        bus,
+        0.95,
+        1.0,
+        batt_pmax,
+        0.0,
+        batt_emax,
+        batt_soc0,
+        BATT_λ_MIN,
+        BATT_λ_MED,
+        BATT_λ_MAX,
+        Ppv,
     )
     return TSODSO.Aggregator(bus, φ, [therm, defer, batt], Pdc)
 end
 
-function build_ieee123_aggregators(feeder; seed::Integer = SEED_IEEE123, load_buses = nothing)
+function build_ieee123_aggregators(
+    feeder;
+    seed::Integer = SEED_IEEE123,
+    load_buses = nothing,
+)
     buses = load_buses === nothing ? TSODSO.ieee123_load_nodes() : load_buses
     return [
         _house_aggregator(
-            feeder, bus;
-            seed = seed, φ = 0.90,
-            load_scale = LOAD_SCALE_IEEE123, pv_scale = PV_SCALE_IEEE123,
+            feeder,
+            bus;
+            seed = seed,
+            φ = 0.90,
+            load_scale = LOAD_SCALE_IEEE123,
+            pv_scale = PV_SCALE_IEEE123,
             dev_scale = DEV_SCALE_IEEE123,
-            batt_pmax = 0.5 * LOAD_SCALE_IEEE123, batt_emax = 2.0 * LOAD_SCALE_IEEE123,
+            batt_pmax = 0.5 * LOAD_SCALE_IEEE123,
+            batt_emax = 2.0 * LOAD_SCALE_IEEE123,
             batt_soc0 = 1.0 * LOAD_SCALE_IEEE123,
         ) for bus in buses
     ]
@@ -315,8 +486,16 @@ run_repro("test_mesh_angle_certificate.jl:97 reversed-orientation") do
         rbuses = [TSODSO.Bus(1, 0.95, 1.05, true), TSODSO.Bus(2, 0.80, 1.20, false)]
         rtherm = TSODSO.Thermostatic(2, 0.0, 1.0, 20.0, 20.0, 20.0, 0.30, 0.30, 0.5, [20.0])
         raggs = [TSODSO.Aggregator(2, 0.95, [rtherm], [0.0])]
-        fwd = TSODSO.Feeder(rbuses, [TSODSO.Branch(1, 2, 0.32, 0.08, TSODSO.SMAX_NO_LIMIT)], 1)
-        rev = TSODSO.Feeder(rbuses, [TSODSO.Branch(2, 1, 0.32, 0.08, TSODSO.SMAX_NO_LIMIT)], 1)
+        fwd = TSODSO.Feeder(
+            rbuses,
+            [TSODSO.Branch(1, 2, 0.32, 0.08, TSODSO.SMAX_NO_LIMIT)],
+            1,
+        )
+        rev = TSODSO.Feeder(
+            rbuses,
+            [TSODSO.Branch(2, 1, 0.32, 0.08, TSODSO.SMAX_NO_LIMIT)],
+            1,
+        )
         ctx_f, _, _ = solve_welfare(fwd, ConvexBranchFlow(), raggs; T = 1, λ₀ = [4.0])
         ctx_v, _, _ = solve_welfare(rev, ConvexBranchFlow(), raggs; T = 1, λ₀ = [4.0])
         r_f = certify_angle_recoverable!(ctx_f; report = true)
@@ -433,14 +612,24 @@ run_repro("test_stochastic_welfare.jl:254 WR-10 anchor") do
             optimizer = select_optimizer(SOCP(); tol_gap_abs = 1e-9, tol_gap_rel = 1e-9),
         )
         r1 = build_stochastic_welfare(
-            feeder, ConvexBranchFlow(), [aggs]; probabilities = [1.0], T = T, λ₀ = λ0,
+            feeder,
+            ConvexBranchFlow(),
+            [aggs];
+            probabilities = [1.0],
+            T = T,
+            λ₀ = λ0,
         )
         @test isapprox(r1.welfare, welfare_det; rtol = 1e-6)
         @test all(isapprox.(r1.dadp[1], dadp_det; rtol = 1e-5, atol = 1e-8))
         @test r1.dadp[1] == r1.expected_dadp
 
         r2 = build_stochastic_welfare(
-            feeder, ConvexBranchFlow(), [aggs, aggs]; probabilities = [0.3, 0.7], T = T, λ₀ = λ0,
+            feeder,
+            ConvexBranchFlow(),
+            [aggs, aggs];
+            probabilities = [0.3, 0.7],
+            T = T,
+            λ₀ = λ0,
         )
         @test all(isapprox.(r2.dadp[1], r2.dadp[2]; rtol = 1e-5, atol = 1e-8))
         @test all(isapprox.(r2.dadp[1], dadp_det; rtol = 1e-4, atol = 1e-7))

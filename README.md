@@ -114,8 +114,29 @@ Every downstream extension rests on validated, citable ground:
 - **Declarative architecture**: `Scenario` + typed strategies dispatched by `TSODSO.run`, a
   strategy × power-flow validity matrix, shared feeder/balance/model-context abstractions,
   typed errors and one documented status vocabulary.
-- **Hygiene**: a curated API (90 exported names plus `public` qualified names), JET ratchet
+- **Hygiene**: a curated API (exported names plus `public` qualified names), JET ratchet
   in CI, fast/slow test split, guarded expected-broken list, indexed scripts.
+
+### 🏘 Aggregator layer at scale (v5.0)
+
+- **Parallel-ready ADMM**: opt-in threaded aggregator solves (`parallel = true`), bitwise
+  equal to the serial path and exercised in CI at 4 threads.
+- **784-house thesis population** (`:case_a_784`, 10 bus aggregators) with per-house seeding
+  and a centralized-vs-ADMM agreement and scaling report.
+- **Settlement & equity**: a double-entry `SettlementLedger`, revenue-neutral flat/TOU
+  tariffs, `compare_tariffs` across DADP, flat, TOU and FIT, and Gini/Theil/Atkinson/Palma
+  equity metrics on bills and surplus.
+- **Flexible devices**: `ElectricVehicle` (V1G/V2G with a co-charge certificate),
+  `HeatPump` (2R2C envelope) and `SmartInverterPV` (reactive capability), via capability
+  traits.
+- **Aggregators as actors**: welfare vs profit-wedge objectives (a fixed retail markup inside
+  the price-taking equilibrium, not strategic bidding), multi-bus `Portfolio`s, and seeded
+  behaviour wrappers (compliance, opt-out, rebound).
+- **Flexibility market vs price coordination**: two-stage block-bid `clear_flex_market`
+  (uniform or pay-as-bid, explicit baseline, paid on activation) and a cross-scheme
+  comparison table on IEEE-13 and IEEE-123.
+- **IEEE-8500 headline**: a measured NO-GO for the full-density 24-hour point (peak memory
+  above the threshold), recorded from data.
 
 ## Quickstart
 
@@ -194,7 +215,7 @@ to the thesis/PSR equations it encodes:
 | 7 | Nash Diagonalization & Shared Corridor | PSR N1–N2 note, multi-distributor |
 | — | Discrete/Integer Investment Expansion | binary expansion, Laporte–Louveaux cuts |
 
-Plus a full API reference for the public surface (90 exported names and the `public`
+Plus a full API reference for the public surface (131 exported names and the `public`
 names reached as `TSODSO.x`). Longer Portuguese writeups and the framework guide live in
 `docs/writeups/`.
 
@@ -242,7 +263,7 @@ src/
 ext/            CairoMakie / Gurobi / Mosek package extensions
 docs/           Documenter + Literate sources (the rung ladder) + Typst writeups
 scripts/        authored analysis & reproduction scripts (offline, seeded); see scripts/README.md
-test/           ~32,000 assertions in ~520 test items: unit, golden regressions,
+test/           ~37,000 assertions in ~730 test items: unit, golden regressions,
                 acceptance gates, guards
 ```
 
@@ -259,8 +280,8 @@ exported symbol fails the build.
 | Value | Runs |
 |-------|------|
 | unset or `all` | every item (what plain `Pkg.test()` does) |
-| `fast` | items not tagged `:slow` (about 484 items, roughly 9 minutes locally) |
-| `slow` | only the `:slow` items (38) |
+| `fast` | items not tagged `:slow` (about 685 items) |
+| `slow` | only the `:slow` items (48) |
 
 Any other value is an error. CI on push and pull request runs `fast` on Julia 1.11 and 1.12;
 the `slow` workflow runs everything on Julia 1.12 on every push to `main`, nightly, and on manual
@@ -286,7 +307,7 @@ JULIA_LOAD_PATH="@:$PWD/test:@stdlib" julia --project=. -t2 scripts/run_tests_fi
 ```
 
 **JET ratchet.** `scripts/jet_check.jl` compares static-inference reports with the committed
-baseline `scripts/jet_baseline.txt` (12 signature lines). It is a ratchet over a multiset:
+baseline `scripts/jet_baseline.txt` (20 signature lines). It is a ratchet over a multiset:
 each baseline line allows one report, so a new report fails even when it normalizes to an
 already-listed signature, and a fixed one must be removed from the baseline (`--update`
 rewrites it). The check also fails while the baseline still has an UNJUSTIFIED block, or
@@ -329,15 +350,14 @@ Resolved environments are committed per Julia minor version (`Manifest-v1.11.tom
 | v2.1 Validation & Reproduction | AC oracle, reactive DLMP, real IEEE-123 impedances, directional thesis reproduction | ✅ shipped 2026-07-26 |
 | v3.0 Research Extension Rungs | overvoltage-capable restriction, MPC/rolling-horizon/RTP, stochastic scenarios, meshed + 4Q-BESS, integer investment, IEEE-8500 benchmark | ✅ shipped 2026-08-24 |
 | v4.0 Correctness & Depth | model-correctness audit fixes, shared exactness gate, genuine bilevel planning, declarative `Scenario`/strategy architecture, API and test hygiene | ✅ shipped 2026-10-08 |
-| v5.0 Aggregator Layer at Scale | parallel ADMM, 784-house Case A population, settlement & equity ledger, EV/HP/smart-inverter devices, aggregator actor, flexibility market, IEEE-8500 headline | 🚧 scoped |
+| v5.0 Aggregator Layer at Scale | parallel ADMM, 784-house Case A population, settlement & equity ledger, EV/HP/smart-inverter devices, aggregator actor, flexibility market, IEEE-8500 headline | ✅ shipped 2026-11-07 |
 
-At the v4.0 release the full suite passes locally on Julia 1.12 (about 32,000 assertions,
-0 failures, 5 documented expected-broken items), and CI tests Julia 1.11 and 1.12.
-Milestone **v5.0 (Aggregator Layer at Scale)** is scoped and ready to plan (starting with
-parallel-ready ADMM and gating measurements). Known open items:
+The full suite (about 37,000 assertions in ~730 items) runs in CI on Julia 1.12, and the
+fast set on Julia 1.11 and 1.12. The next milestone is not yet scoped. Known open items:
 a battery-complementarity failure of the default demo at seed 42, a solver-status issue in
-`fit_baseline` on Julia 1.12.7 (tracked as expected-broken, targeted for v5.0), and an
-open research question on the LinDistFlow-copy voltage bound under reverse flow.
+`fit_baseline` (`ALMOST_OPTIMAL` on Julia 1.11.9 and 1.12.7, tracked as expected-broken),
+the EV overnight/cyclic state-of-charge semantics, and the v5.0 integration backlog
+(`Scenario` does not yet reach the v5.0 actors, tariffs or flexibility market).
 
 ## Theory sources
 

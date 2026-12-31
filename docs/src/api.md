@@ -59,6 +59,10 @@ Pages = [
     "devices/PVBattery.jl",
     "devices/FourQuadBESS.jl",
     "devices/FixedCapacitor.jl",
+    "devices/ElectricVehicle.jl",
+    "devices/HeatPump.jl",
+    "devices/SmartInverterPV.jl",
+    "devices/Behavioural.jl",
     "devices/Aggregator.jl",
 ]
 Order = [:type, :constant, :function]
@@ -76,7 +80,7 @@ Order = [:type, :constant, :function]
 
 ```@autodocs
 Modules = [TSODSO]
-Pages = ["models/toy_dc.jl", "models/linear_solve.jl", "models/welfare_solve.jl", "models/oracle.jl", "models/exactness.jl", "models/ac_oracle.jl", "models/mesh_angle_certificate.jl", "models/restriction_exactness.jl", "models/ac_dual_fallback.jl", "models/complementarity_4q.jl"]
+Pages = ["models/toy_dc.jl", "models/linear_solve.jl", "models/welfare_solve.jl", "models/oracle.jl", "models/exactness.jl", "models/ac_oracle.jl", "models/mesh_angle_certificate.jl", "models/restriction_exactness.jl", "models/ac_dual_fallback.jl", "models/complementarity_4q.jl", "models/complementarity_ev.jl"]
 Order = [:type, :constant, :function]
 ```
 
@@ -85,6 +89,52 @@ Order = [:type, :constant, :function]
 ```@autodocs
 Modules = [TSODSO]
 Pages = ["pricing/dlmp.jl", "pricing/welfare.jl", "pricing/fit.jl", "pricing/checks.jl"]
+Order = [:type, :constant, :function]
+```
+
+## Settlement, Tariffs & Equity
+
+The per-actor settlement ledger, the derived-tariff comparison and the equity metrics
+(its section here was once missing, which the `checkdocs = :exports` build gate caught).
+
+```@autodocs
+Modules = [TSODSO]
+Pages = [
+    "settlement/SettlementLedger.jl",
+    "settlement/run_inputs.jl",
+    "settlement/tariffs.jl",
+    "settlement/price_taker.jl",
+    "settlement/feasibility.jl",
+    "settlement/comparison.jl",
+    "settlement/equity.jl",
+]
+Order = [:type, :constant, :function]
+```
+
+## Aggregator Actors
+
+Actor objectives, portfolios of site aggregators and the efficiency measurement of an actor's
+objective against the social-welfare optimum.
+
+```@autodocs
+Modules = [TSODSO]
+Pages = ["actors/actor_objective.jl", "actors/Portfolio.jl", "actors/efficiency.jl"]
+Order = [:type, :constant, :function]
+```
+
+## Coordination
+
+The coordination schemes that steer aggregator dispatch on a shared feeder: price-based
+coordination through the dynamic distribution price, and the opt-in DSO flexibility market.
+
+```@autodocs
+Modules = [TSODSO]
+Pages = [
+    "coordination/coordination.jl",
+    "coordination/flex_bids.jl",
+    "coordination/flex_clear.jl",
+    "coordination/flex_settle.jl",
+]
 Order = [:type, :constant, :function]
 ```
 

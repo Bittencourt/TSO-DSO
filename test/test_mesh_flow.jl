@@ -39,3 +39,56 @@
     ]
     @test_throws ArgumentError TSODSO.Feeder(diamond_buses, diamond_branches, 1)
 end
+
+@testitem "MeshedFlow: no spurious loop identity -- odd cycles are feasible, stored orientation is irrelevant" setup =
+    [MeshFixtures] begin
+    using TSODSO, JuMP, Test
+
+    # Regression for the meshed exactness copy. Delegating the radial copy v̂ to a mesh forced
+    # Σ_b σ_b (r_b²+x_b²) l_b = 0 around every cycle: a consistently oriented triangle was
+    # INFEASIBLE (l = P = Q = 0 forced) and flipping ONE stored branch of the diamond changed
+    # the optimum (a structural cone gap the exactness gate refused). MeshedFlow now omits
+    # the copy, so neither happens.
+    λ₀ = MeshFixtures.mesh_lambda0()
+    aggs() = MeshFixtures.mesh_aggregators()
+    br(f, t) = TSODSO.Branch(f, t, 0.01, 0.02, TSODSO.SMAX_NO_LIMIT)
+
+    # (1) The literal 3-bus triangle (every branch oriented the same way round the cycle).
+    tri = TSODSO.MeshedFeeder(
+        [
+            TSODSO.Bus(1, 0.95, 1.05, true),
+            TSODSO.Bus(2, 0.90, 1.10, false),
+            TSODSO.Bus(3, 0.90, 1.10, false),
+        ],
+        [br(1, 2), br(2, 3), br(3, 1)],
+        1,
+    )
+    ctx_tri, _, _ = solve_welfare(
+        tri,
+        MeshedFlow(),
+        filter(a -> a.bus in (2, 3), aggs());
+        T = MeshFixtures.T_MESH,
+        λ₀ = λ₀,
+    )
+    @test all(>(1e-4), value.(ctx_tri.pf_vars.l))   # current flows on every loop branch
+    @test !haskey(ctx_tri.pf_vars, :v̂)               # no exactness copy on a mesh
+    @test certify_angle_recoverable!(ctx_tri; report = true).status === :angle_certified
+
+    # (2) The diamond with ONE branch's stored orientation flipped is the same physical
+    # network, so it must reach the same optimum and still pass the exactness gate.
+    base = MeshFixtures.mesh_feeder(:uniform)
+    flipped = TSODSO.MeshedFeeder(
+        base.buses,
+        [
+            b == 3 ? TSODSO.Branch(x.to, x.from, x.r, x.x, x.smax) : x for
+            (b, x) in enumerate(base.branches)
+        ],
+        base.root,
+    )
+    _, obj_base, _ =
+        solve_welfare(base, MeshedFlow(), aggs(); T = MeshFixtures.T_MESH, λ₀ = λ₀)
+    _, obj_flip, _ =
+        solve_welfare(flipped, MeshedFlow(), aggs(); T = MeshFixtures.T_MESH, λ₀ = λ₀)
+    @info "MeshedFlow orientation invariance" obj_base obj_flip
+    @test isapprox(obj_flip, obj_base; atol = 1e-7)
+end

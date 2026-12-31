@@ -15,49 +15,32 @@
 # consuming builder takes arguments (`profile::Symbol`), so nothing here evaluates a
 # not-yet-defined symbol at module-load time.
 #
-# TOPOLOGY CHOICE (a 3-bus triangle is not usable; chosen at the discretion of the
-# fixture design for the exact loop-fixture topology/parameters):
+# TOPOLOGY CHOICE (a design choice, not a mathematical necessity):
 #
-# A literal 3-bus TRIANGLE (branches (1,2),(2,3),
-# (3,1)) was tried first. Direct testing found that topology MATHEMATICALLY
-# INCOMPATIBLE with `MeshedFlow`'s pure delegation to `ConvexBranchFlow.contribute!` (exactly
-# as designed, with ZERO new constraint code): `ConvexBranchFlow`'s exactness-copy
-# mechanism (`v̂`, thesis 3.43/3.45) fixes BOTH `v[root]` and `v̂[root]` to the SAME value
-# (1.0). Applying the `v` recursion (thesis 3.33, loss coefficient `+(r²+x²)l`) and the `v̂`
-# recursion (thesis 3.43, loss coefficient `-2(r²+x²)l`) around ANY closed cycle each forces
-# an independent "return to the same value" identity; SUBTRACTING them eliminates the
-# `-2(rP+xQ)` terms entirely and leaves `Σ ε_b·(r_b²+x_b²)·l_b = 0` around the cycle, where
-# `ε_b = ±1` is the branch's orientation relative to the traversal direction. On the literal
-# 3-bus triangle (an ODD-length cycle), the natural `(1,2),(2,3),(3,1)` branch storage makes
-# EVERY `ε_b = +1` — since every `l_b ≥ 0`, the sum-to-zero identity FORCES `l_b = 0` on
-# EVERY loop branch, which (via the rotated cone `l·v ≥ P²+Q²`) forces `P_b = Q_b = 0` on
-# every branch too — i.e. the model can carry NO real power around ANY odd consistently-
-# oriented cycle, making even an infinitesimally small nonzero load INFEASIBLE (empirically
-# verified: `p2 = 0.01` alone already gives `INFEASIBLE`/`PRIMAL_INFEASIBLE`, independent of
-# voltage-bound width). Flipping ONE triangle branch's stored orientation avoids the
-# all-zero degeneracy but (empirically verified) produces a genuinely large, STRUCTURAL cone
-# gap (~1.1e-2, three orders of magnitude above the `assert_socp_exact!` default `rtol_exact
-# = 1e-4` gate) unrelated to R/X heterogeneity — because an odd-length cycle can only split
-# `ε` as 2-vs-1, never an even balance, so one branch's `l` is always PINNED to the sum of
-# the other two rather than free to seek its own cone-tight value.
+# The fixture is a 4-bus DIAMOND (root=1 branching to 2 and 3, both merging at 4; cycle
+# 1→2→4→3→1): two PARALLEL paths from the root to the merge bus, with asymmetric loads on
+# the two path buses so the loop carries a genuine circulating (chord) flow. That makes it a
+# natural minimal stress test for loop consistency. A literal 3-bus triangle works too:
+# branches (1,2),(2,3),(3,1) with r=0.01, x=0.02 and these same loads at buses 2/3 solve
+# (objective ≈ -1.40287876), certify as `:angle_certified` (worst_residual ≈ 5.5e-6), and
+# carry nonzero losses on every branch (l ≈ [0.0472, 0.00696, 0.0178]).
 #
-# A 4-bus DIAMOND (root=1 branching to 2 and 3, both merging at 4 -- an
-# explicitly-suggested alternative topology, "e.g. a 4-bus 'diamond'... or the literal 3-bus
-# triangle spiked above") is an EVEN-length cycle (1→2→4→3→1) whose natural branch storage
-# `(1,2),(1,3),(2,4),(3,4)` splits `ε` evenly (+1,+1,-1,-1): the forced identity becomes
-# `(r₁₂²+x₁₂²)l₁₂ + (r₂₄²+x₂₄²)l₂₄ = (r₁₃²+x₁₃²)l₁₃ + (r₃₄²+x₃₄²)l₃₄` -- a genuine,
-# non-degenerate BALANCE between the two parallel paths (the physically-correct KVL
-# condition for two paths in parallel), not an artificial zero-forcing or an inflated-slack
-# pin. Empirically verified (both profiles, default `rtol_exact = 1e-4`): cone
-# gaps of `1.6e-8` (`:uniform`) and `1.8e-9` (`:heterogeneous`) -- both PASS
-# `assert_socp_exact!` cleanly, matching the empirical expectation that cone-
-# tightness is UNINFORMATIVE on a mesh (tight for both profiles alike) and the TRUE
-# discriminator is the angle-recoverability certificate, never the
-# existing cone gate alone. This is NOT a knife-edge parameter search
-# (a topology choice is not a numeric search): it is a discrete topology choice sanctioned by the requirement of a "3-4 bus,
-# single loop" fixture and the suggested alternative, made ONCE, before any numeric
-# tuning -- the R/X literals themselves are still the exact ratios a preliminary toy-triangle measurement found
-# (4.0, ~0.167, 1.0, plus one more heterogeneous branch at 2.0 for the diamond's 4th edge).
+# Historical note: an earlier `MeshedFlow` delegated to the full radial `ConvexBranchFlow`
+# body, INCLUDING the LinDistFlow exactness copy (`v̂`, thesis 3.43/3.45). On a loop both
+# `v` and `v̂` must close; subtracting the two drop recursions (3.33 vs 3.43) around a cycle
+# cancels the `2(rP+xQ)` terms and leaves `Σ_b σ_b·(r_b²+x_b²)·l_b = 0`, where `σ_b = ±1` is
+# the branch's orientation relative to the traversal. AC physics does NOT imply this: KVL
+# around a loop constrains complex voltage drops (i.e. angles), not a balance of `|z|²·l`
+# terms. That spurious identity forced `l = 0` (hence `P = Q = 0`) on every branch of a
+# consistently oriented cycle -- which is why the triangle was then INFEASIBLE -- and
+# imposed an artificial loss balance between the diamond's two paths. `MeshedFlow` now omits
+# the copy (the standard angle-relaxed SOC branch-flow relaxation of a meshed network), so
+# neither artifact exists any more.
+#
+# Cone tightness stays UNINFORMATIVE on a mesh: with the default `rtol_exact = 1e-4`, the
+# measured cone gaps are ≈5.4e-9 (`:uniform`) and ≈1.2e-9 (`:heterogeneous`) -- both pass
+# `assert_socp_exact!` cleanly -- and the TRUE discriminator is the angle-recoverability
+# certificate, never the existing cone gate alone.
 #
 # FIXTURE DESIGN: buses 1 (root), 2, 3 (the two parallel-path buses), 4 (the merge bus that
 # closes the loop); branches (1,2), (1,3), (2,4), (3,4). Asymmetric pinned loads at buses 2
@@ -65,46 +48,32 @@
 # chord flow strictly nonzero -- never the degenerate symmetric case. Two impedance profiles
 # on the SAME topology:
 #   - :uniform        -- all four branches r=0.01,x=0.02 (R/X ratio 0.5 everywhere) --
-#                        the RECOVERABLE case (the certificate measures worst_residual ~6.27e-3
-#                        on this exact fixture, certified).
+#                        the RECOVERABLE case (the certificate measures worst_residual
+#                        ≈1.09e-6 on this exact fixture, certified; the reversed-orientation
+#                        encoding gives ≈1.19e-6 and the same objective, ≈-1.40308918850).
 #   - :heterogeneous  -- branch(1,2) r=0.32,x=0.08 (ratio 4.0), branch(1,3) r=0.08,x=0.48
 #                        (ratio ~0.167), branch(2,4) r=0.16,x=0.16 (ratio 1.0), branch(3,4)
 #                        r=0.24,x=0.12 (ratio 2.0) -- exercising the certificate's
-#                        UNRECOVERABLE branch.
+#                        UNRECOVERABLE branch (worst_residual ≈0.1026; reversed encoding
+#                        ≈0.1005).
 # All branches carry smax = SMAX_NO_LIMIT (this fixture is about the LOOP, not congestion).
 # Bus voltage bounds at 2/3/4 are wide (0.90-1.10 pu) so the small pinned loads never bind a
 # voltage constraint -- isolating the loop/angle question from the overvoltage question.
 #
-# HETEROGENEOUS_RX MAGNITUDE CHANGE FROM THE ORIGINAL LITERALS (adjusted
-# at the fixture author's discretion
-# so that both certificate branches are genuinely exercised
-# by adjusting the profile parameters):
+# HETEROGENEOUS_RX MAGNITUDE (8x the original literals, ratios unchanged):
 #
-# The `certify_angle_recoverable!` measurement found that on THIS diamond,
-# with the ORIGINAL `(0.04,0.01),(0.01,0.06),(0.02,0.02),(0.03,0.015)` heterogeneous
-# literals, the angle-recovery residual (0.00697) is essentially the SAME ORDER OF
-# MAGNITUDE as the `:uniform` profile's residual (0.00627) -- NOT the multi-order-of-
-# magnitude separation the toy-triangle measurement predicted. Direct empirical
-# measurement (sweeping R/X ratio spread, load asymmetry, and impedance scale
-# independently, all while keeping the SOCP cone tight;
-# the full sweep established that on this diamond's PARALLEL-TWO-PATH topology (unlike the
-# triangle's simple series ring), the angle-recovery residual for THIS load-asymmetry
-# level is dominated by `residual ≈ 0.05 · (impedance scale) · (chord-flow magnitude)`,
-# essentially INDEPENDENT of R/X RATIO heterogeneity across the range that keeps the SOCP
-# cone exact -- R/X ratio spread alone cannot separate the two profiles on this topology.
-# Scaling the ORIGINAL heterogeneous literals' OVERALL MAGNITUDE up by 8x (preserving
-# their exact ratios 4.0/~0.167/1.0/2.0) keeps the SOCP cone exact (measured cone gap
-# improves to ~1.8e-11, even tighter than at the original scale) while the residual grows
-# linearly with that scale, reaching ~0.0607 -- a ~9.7x separation from `:uniform`'s fixed
-# 0.00627 floor, safely inside the region before the SOCP becomes genuinely INFEASIBLE at
-# 10x (empirically confirmed: 10x already breaks cone-exactness; 12x+ is outright
-# INFEASIBLE). This is a genuinely different, topology-specific finding from the
-# triangle-based mechanism (which used a simplified spike lacking ConvexBranchFlow's
-# exactness-copy machinery, as found while building this fixture) -- not a
-# knife-edge parameter search: the SCALE lever was swept broadly and
-# monotonically (1x-9.5x, cone tight throughout) before settling on 8x for a comfortable
-# safety margin from the 10x infeasibility cliff, and the RATIOS themselves are UNCHANGED
-# from the original literals (only their common magnitude scale differs).
+# The original heterogeneous literals were `(0.04,0.01),(0.01,0.06),(0.02,0.02),
+# (0.03,0.015)`. Sweeps of R/X ratio spread, load asymmetry and impedance scale on this
+# diamond (cone kept tight throughout) showed the angle-recovery residual grows with
+# impedance MAGNITUDE and chord-flow size far more than with R/X RATIO spread, so ratio
+# spread alone does not make the unrecoverable case unambiguous on this parallel-two-path
+# topology. The committed literals scale the originals' common magnitude by 8x, preserving
+# the ratios 4.0/~0.167/1.0/2.0. Note: those sweeps (and the 8x choice) were made while
+# `MeshedFlow` still carried the exactness copy described above, when the `:uniform`
+# residual was ≈6.27e-3 -- largely an artifact of that copy -- and the separation was only
+# about one order of magnitude. After the fix the separation is ≈1.09e-6 vs ≈0.1026,
+# roughly five orders of magnitude, so the 8x scale is now a comfortable rather than a
+# necessary margin. The scale is a single broad lever, not a knife-edge parameter search.
 
 @testmodule MeshFixtures begin
     using TSODSO
@@ -119,12 +88,11 @@
     const P3_LOAD = 0.05
 
     # Per-branch (r, x) literals for BOTH impedance profiles, ordered (1,2), (1,3), (2,4),
-    # (3,4) -- see file header for why this 4-bus diamond, not a literal 3-bus
-    # triangle, is the committed topology. Ratios: uniform = 0.5 everywhere; heterogeneous =
-    # 4.0, ~0.167, 1.0, 2.0 (the toy-triangle measurement's ratios) at 8x the original
-    # MAGNITUDE -- the certificate measurement found the ratio spread alone does not
-    # separate the certificate's two branches on this diamond; see the file header's
-    # "HETEROGENEOUS_RX MAGNITUDE CHANGE" note for the full derivation.
+    # (3,4) -- see file header for why this 4-bus diamond is the committed topology.
+    # Ratios: uniform = 0.5 everywhere; heterogeneous = 4.0, ~0.167, 1.0, 2.0 at 8x the
+    # original MAGNITUDE -- impedance magnitude, not ratio spread, is the lever that
+    # separates the certificate's two branches; see the file header's
+    # "HETEROGENEOUS_RX MAGNITUDE" note.
     const UNIFORM_RX = [(0.01, 0.02), (0.01, 0.02), (0.01, 0.02), (0.01, 0.02)]
     const HETEROGENEOUS_RX = [(0.32, 0.08), (0.08, 0.48), (0.16, 0.16), (0.24, 0.12)]
 
@@ -133,11 +101,12 @@
 
     The phase's ONE committed CI loop fixture: a 4-bus diamond (root=1 branching to 2 and 3,
     both merging at 4; branches (1,2), (1,3), (2,4), (3,4), nB=4 > N-1=3, a genuine single
-    independent loop -- see file header for why this topology, not a literal 3-bus triangle,
-    is the committed choice). `profile` selects the per-branch impedance literals: `:uniform`
+    independent loop with two parallel paths -- see file header for why this topology is
+    the committed choice). `profile` selects the per-branch impedance literals: `:uniform`
     (all four branches share R/X ratio 0.5, the angle-recoverability certificate's
-    RECOVERABLE case) or `:heterogeneous` (differing R/X ratios 4.0/~0.167/1.0/2.0, the
-    certificate's UNRECOVERABLE/structural-gap case). Throws `ArgumentError` for any other
+    RECOVERABLE case, worst_residual ≈1.09e-6) or `:heterogeneous` (differing R/X ratios
+    4.0/~0.167/1.0/2.0 at larger magnitude, the certificate's UNRECOVERABLE/structural-gap
+    case, worst_residual ≈0.1026). Throws `ArgumentError` for any other
     `profile` symbol.
 
     Root bus 1 has irrelevant voltage bounds (fixed at 1.0 by `ConvexBranchFlow.contribute!`
@@ -192,15 +161,12 @@
     unconditionally); the `φ = 1.0` pin here makes it explicit and permanent instead of
     leaving it as an accident of the earlier device contract.
 
-    **Discovered finding (RECORDED not silently fixed away):** at the
-    aggregators' own native `φ = 0.95` (i.e. WITHOUT this pin), the `:uniform` impedance
-    profile's SOC relaxation becomes GENUINELY inexact on this diamond -- measured cone ratio
-    ≈2711, gap ≈0.0147, persistent across a Clarabel `tol_gap` ladder (so it is a real
-    relaxation gap, not solver-precision noise). The `:heterogeneous` profile stays exact
-    throughout. In other words: reactive load breaks SOCP exactness on this specific
-    uniform-R/X meshed diamond topology. This is NOT a bug and NOT in scope for a fix here
-    -- it is a discovered consequence of the flexible-load change on a mesh
-    topology, left for future research.
+    **Historical note:** while `MeshedFlow` still carried the radial exactness copy (see the
+    file header), the `:uniform` profile at the aggregators' native `φ = 0.95` (WITHOUT this
+    pin) was measured SOC-inexact on this diamond (cone ratio ≈2711, gap ≈0.0147). That was
+    an artifact of the copy's spurious loop identity: with the copy removed, the same solve
+    is cone-tight (measured gap ≈3.4e-8). The pin is kept for the fixture's original
+    isolation intent, not because `φ = 0.95` breaks exactness.
     """
     function mesh_aggregators()
         therm2 = Thermostatic(
@@ -240,9 +206,10 @@
     an optional `FourQuadBESS` (bus 2) appended to the bus-2 aggregator when `bess = true`.
 
     Note: `φ = 0.95` is used ONLY with the `:heterogeneous` profile -- it gives a
-    clearly non-degenerate centralized reactive price (`dual(:balance_q)` ~ 0.2511 / 0.1354 at
-    buses 2/3), whereas `φ = 1.0` pins the reactive price to ~0. Uniform `φ = 0.95` is NOT usable:
-    the centralized solve itself throws `SOCP relaxation INEXACT` (the finding above).
+    clearly non-degenerate centralized reactive price (`dual(:balance_q)` ≈ 0.256 / 0.139 at
+    buses 2/3), whereas `φ = 1.0` pins the reactive price to ~0. (Uniform `φ = 0.95` was
+    once unusable because the old copy-carrying formulation made it SOC-inexact; it is
+    cone-tight now, but the tests keep the heterogeneous pairing.)
     """
     function mesh_aggregators_phi(φ::Real; bess::Bool = false)
         therm2 = Thermostatic(

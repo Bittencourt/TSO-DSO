@@ -158,7 +158,8 @@ end
     _any_flexible_reactive(aggregators) -> Bool
 
 Returns `true` iff ANY aggregator in `aggregators` has a
-`:devices` property containing at least one member for which `dv isa FourQuadBESS || is_flexible_load(dv)` holds — i.e. a device whose reactive decision is NOT the constant
+`:devices` property containing at least one member for which
+[`has_reactive_decision`](@ref) holds — i.e. a device whose reactive decision is NOT the constant
 `-Pdc*tanφ` draw alone (a `FourQuadBESS`'s live `q_inject`, or a flexible-load member's
 `p_inject*tanφ` term the centralized `Aggregator.contribute!` folds into `:Rq` in the centralized model).
 Shared (unexported — same `TSODSO` module) by both `build_dso_opt`'s and
@@ -166,11 +167,18 @@ Shared (unexported — same `TSODSO` module) by both `build_dso_opt`'s and
 not pass `reactive_consensus` explicitly gets `LIVE` whenever such a member is present, keeping
 ADMM's DSO-OPT subproblem matched to the centralized model's reactive draw by default. Returns
 `false` (no behavior change) for a population with no such member.
+
+(The probe is now the [`has_reactive_decision`](@ref) capability trait — previously the
+hard-coded `dv isa FourQuadBESS || is_flexible_load(dv)` test. The trait's defaults and
+typed overrides reproduce the old probe's resolution on every existing device exactly;
+`CapabilityTraits.jl` documents the per-type mapping.)
 """
+_agg_has_reactive_decision(agg) =
+    hasproperty(agg, :devices) && any(has_reactive_decision, agg.devices)
+
 function _any_flexible_reactive(aggregators)
     for agg in aggregators
-        hasproperty(agg, :devices) || continue
-        any(dv -> dv isa FourQuadBESS || is_flexible_load(dv), agg.devices) && return true
+        _agg_has_reactive_decision(agg) && return true
     end
     return false
 end
@@ -226,8 +234,8 @@ DECOUPLED from "all non-root buses" (the balance-closure axis); on the 2-bus / I
 every non-root bus is a load node, so both axes coincide and the model is unchanged. Throws
 `ArgumentError` on empty `aggregators`, a `λ₀` shape mismatch, an aggregator bus outside
 `1:length(feeder.buses)`, an aggregator ON the root, or — widened by the flexible-device probe
-— a device for which `dv isa FourQuadBESS || is_flexible_load(dv)`
-holds combined with a NORMALIZED `mode != LIVE` (the guard compares the
+— a device for which [`has_reactive_decision`](@ref) holds
+combined with a NORMALIZED `mode != LIVE` (the guard compares the
 value `normalize_reactive_mode(reactive_consensus)` resolves to, NEVER the caller's raw
 `reactive_consensus` keyword spelling; a maintainer must not "simplify" this to
 `reactive_consensus != ReactiveMode.LIVE`, which would be WRONG whenever `reactive_consensus` is passed as a
@@ -236,7 +244,7 @@ closure is the inelastic `−Pdc·tanφ` draw alone, so the device's reactive de
 `q_inject`, OR a flexible-load member's `p_inject·tanφ` term the centralized model folds into
 `:Rq` in the centralized model — would be silently dropped from the network model — genuinely invalid inputs
 still fail loud). `reactive_consensus`'s OWN default (see signature above) resolves
-to `LIVE` whenever [`_any_flexible_reactive`](@ref) finds such a member, so this guard now only
+to `LIVE` whenever `_any_flexible_reactive` finds such a member, so this guard now only
 fires on an EXPLICIT caller override to `OFF`/`CERTIFIED` against such a population — never on
 the default path.
 
@@ -244,7 +252,8 @@ the default path.
 `ReactiveMode.T` (`ReactiveMode.OFF`, `ReactiveMode.CERTIFIED` or `ReactiveMode.LIVE`), validated
 by `normalize_reactive_mode`; `Bool` and `Symbol` values throw `ArgumentError`. Its OWN DEFAULT is the CONTEXT-SENSITIVE
 expression `_any_flexible_reactive(aggregators) ? ReactiveMode.LIVE : ReactiveMode.OFF` — resolving to `LIVE` whenever
-ANY aggregator carries a `FourQuadBESS` or an `is_flexible_load` member, so ADMM's DSO-OPT
+ANY aggregator carries a [`has_reactive_decision`](@ref) member (a `FourQuadBESS`, or an
+`is_flexible_load` flexible load), so ADMM's DSO-OPT
 matches the centralized `Aggregator`'s reactive draw WITHOUT the caller having to
 pass `reactive_consensus = ReactiveMode.LIVE` by hand; a population with NO such member still defaults to
 `ReactiveMode.OFF`, unchanged from the previous default.
@@ -278,6 +287,7 @@ function build_dso_opt(
                          ReactiveMode.OFF,
     ρ_q::Real = ρ,
     pf::AbstractPowerFlow = ConvexBranchFlow(),
+    slots = nothing,
 )
     _check_admm_pair!(:build_dso_opt, feeder, pf)
     mode = normalize_reactive_mode(reactive_consensus)
@@ -315,20 +325,21 @@ function build_dso_opt(
     # against the wrong closure. It fails LOUD (project convention), directing the caller to
     # `:live` — the only mode whose coupling target (`qag_live == qag + q_inject`, AgrOpt.jl;
     # or the centralized `Aggregator`'s flexible-load `:Rq` roll-up) includes the device's
-    # reactive decision. The probe now covers `dv isa FourQuadBESS || is_flexible_load(dv)` —
-    # a future `q_inject`-carrying OR reactive-drawing device must extend this guard (or the
-    # probe should move to a single contract-level trait). This guard fires ONLY
-    # on an EXPLICIT caller override to OFF/CERTIFIED (this function's own default now resolves
-    # to LIVE whenever such a member is present, via `_any_flexible_reactive` above).
+    # reactive decision. The probe is the `has_reactive_decision` capability trait — a
+    # future `q_inject`-carrying OR reactive-drawing device sets the trait (the old
+    # hard-coded `dv isa FourQuadBESS || is_flexible_load(dv)` test it replaces resolved
+    # every existing device identically; `CapabilityTraits.jl` documents the mapping).
+    # This guard fires ONLY on an EXPLICIT caller override to OFF/CERTIFIED (this
+    # function's own default now resolves to LIVE whenever such a member is present, via
+    # `_any_flexible_reactive` above).
     if mode != ReactiveMode.LIVE
         for (k, agg) in enumerate(aggregators)
-            if hasproperty(agg, :devices) &&
-               any(dv -> dv isa FourQuadBESS || is_flexible_load(dv), agg.devices)
+            if _agg_has_reactive_decision(agg)
                 throw(
                     ArgumentError(
                         "build_dso_opt: aggregator[$k] (bus $(agg.bus)) carries a " *
-                        "FourQuadBESS or flexible-load (is_flexible_load) member — a " *
-                        "device-level reactive decision (q_inject, or the " *
+                        "has_reactive_decision device — a device-level reactive " *
+                        "decision (a FourQuadBESS q_inject, or the " *
                         "p_inject·tanφ flexible-load draw) — but reactive_consensus " *
                         "normalizes to $(mode), not LIVE. Under OFF/CERTIFIED the DSO " *
                         "reactive closure is the inelastic −Pdc·tanφ draw alone, so the " *
@@ -355,12 +366,28 @@ function build_dso_opt(
     # cases are byte-for-byte unaffected — same load_nodes, same model shape.
     agg_buses = Set(agg.bus for agg in aggregators)
     load_nodes = sort!(collect(agg_buses))
+    # Slot branch (`slots::SlotTable`): the coupling axis is the slot ids; a slot's
+    # injection lands at its bus. `nothing` (legacy) runs every line below exactly as before.
+    slot_bus = nothing
+    if slots !== nothing
+        slot_bus = slots.bus
+        load_nodes = copy(slots.ids)
+        length(aggregators) == length(load_nodes) || throw(
+            ArgumentError(
+                "build_dso_opt: $(length(aggregators)) aggregators for $(length(load_nodes)) slots",
+            ),
+        )
+    end
     transit_nodes = Int[j for j in 1:N if j != root && !(j in agg_buses)]
 
     # Per-load-node CONSTANT reactive draw q_ag_j[t] = Σ_{agg@j} −Pdc[t]·tan(acos φ) (thesis
     # 3.23). Summed over any aggregators sharing a bus; the temporal guard mirrors Aggregator.
     q_draw = Dict{Int, Vector{Float64}}(j => zeros(Float64, T) for j in load_nodes)
-    for agg in aggregators
+    # concrete (possibly empty) map, never `nothing`, so `site_slot[k]` infers on the slot branch
+    site_slot =
+        slots === nothing ? Dict{Int, Int}() :
+        Dict{Int, Int}(v => s for (s, v) in slots.site)
+    for (k, agg) in enumerate(aggregators)
         length(agg.Pdc) >= T || throw(
             ArgumentError(
                 "aggregator at bus $(agg.bus) has Pdc length $(length(agg.Pdc)) < T=$T " *
@@ -368,7 +395,12 @@ function build_dso_opt(
             ),
         )
         tanφ = reactive_factor(agg.φ)               # tan(arccos φ) (thesis 3.23), single-sourced
-        q = q_draw[agg.bus]
+        # slot branch: each site's draw goes to ITS slot (slot -> site index is `slots.site`)
+        q = if slots === nothing
+            q_draw[agg.bus]
+        else
+            q_draw[site_slot[k]]
+        end
         for t in 1:T
             q[t] += -agg.Pdc[t] * tanφ
         end
@@ -408,7 +440,7 @@ function build_dso_opt(
     # (4a) ACTIVE load-node coupling: one variable per (load node, t), injected into :Rp[j].
     @variable(model, pag_dso[j = load_nodes, t = 1:T])
     for j in load_nodes, t in 1:T
-        add_to_residual!(ctx, :Rp, j, t, pag_dso[j, t])
+        add_to_residual!(ctx, :Rp, slot_bus === nothing ? j : slot_bus[j], t, pag_dso[j, t])
     end
 
     # (4b) REACTIVE load-node closure (thesis 3.23), 3 EXPLICIT branches keyed on `mode`
@@ -419,7 +451,13 @@ function build_dso_opt(
         # Bit-for-bit identical to the original `reactive_consensus = false` build: inject the CONSTANT
         # draw directly, no qag_dso variable, no ctx.meta[:qag_dso] key.
         for j in load_nodes, t in 1:T
-            add_to_residual!(ctx, :Rq, j, t, q_draw[j][t])
+            add_to_residual!(
+                ctx,
+                :Rq,
+                slot_bus === nothing ? j : slot_bus[j],
+                t,
+                q_draw[j][t],
+            )
         end
     elseif mode == ReactiveMode.CERTIFIED
         # Bit-for-bit identical to the original `reactive_consensus = true` build:
@@ -429,7 +467,13 @@ function build_dso_opt(
         # `:qag_pin` registration is UNCONDITIONAL in this branch (never skip it).
         @variable(model, qag_dso[j = load_nodes, t = 1:T])
         for j in load_nodes, t in 1:T
-            add_to_residual!(ctx, :Rq, j, t, qag_dso[j, t])
+            add_to_residual!(
+                ctx,
+                :Rq,
+                slot_bus === nothing ? j : slot_bus[j],
+                t,
+                qag_dso[j, t],
+            )
         end
         @constraint(model, qag_pin[j = load_nodes, t = 1:T], qag_dso[j, t] == q_draw[j][t])
         register_constraint!(ctx, :qag_pin, qag_pin)
@@ -441,7 +485,13 @@ function build_dso_opt(
         # dual-ascent loop and carrying its own ρ_q-scaled quadratic penalty (see (5) below).
         @variable(model, qag_dso[j = load_nodes, t = 1:T])
         for j in load_nodes, t in 1:T
-            add_to_residual!(ctx, :Rq, j, t, qag_dso[j, t])
+            add_to_residual!(
+                ctx,
+                :Rq,
+                slot_bus === nothing ? j : slot_bus[j],
+                t,
+                qag_dso[j, t],
+            )
         end
         ctx.meta[:qag_dso] = qag_dso
     else
@@ -477,6 +527,7 @@ function build_dso_opt(
         obj_expr += 0.5 * ρ_q * sum(qag_dso[j, t]^2 for j in load_nodes, t in 1:T)
     end
     @objective(model, Min, obj_expr)
+    slot_bus === nothing || (ctx.meta[:slot_bus] = slot_bus)
 
     return DsoOpt(
         model,
@@ -656,6 +707,11 @@ function solve_dso!(
         #     at an IDENTICAL 58 iterations;
         #   * the final solve still runs the full STRICT gate AND the SOC exactness gate, now
         #     preceded by the ladder restore.
+        # The FINAL (`check_exact = true`) solve also takes this lenient path: requiring a
+        # fully OPTIMAL status there was measured to fail on the 784-house case-A T=10
+        # ladder (every conditioning rung ends ALMOST_OPTIMAL or NUMERICAL_ERROR). The
+        # published point is instead certified by the no-slack balance gate, the SOC
+        # exactness gate, and the reported `price_dual_gap` / `dso_final_status` result keys.
         solve_with_retry!(dso.model; dual = false, allow_almost = true)
     end
 

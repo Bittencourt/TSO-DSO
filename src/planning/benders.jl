@@ -496,6 +496,8 @@ Terminates when `UB − LB <= JOINT_RECOURSE_GAP_TOL` (a MEASURED, not guessed, 
 see the comment immediately above its definition) or after `iters` outer iterations,
 whichever comes first; on exhausting `iters` without meeting the tolerance, raises a loud
 `ConvergenceError` naming the achieved gap (never silently returns an unconverged value).
+On convergence it returns the Kelley LOWER bound `LB` (within the tolerance of the best
+evaluated value), so the Laporte-Louveaux cut built from it stays valid.
 """
 function _corner_recourse_joint(
     oracle,
@@ -683,7 +685,12 @@ function _corner_recourse_joint(
         gap = UB - LB
         if gap <= JOINT_RECOURSE_GAP_TOL
             check_finite(UB, z_best)
-            return UB
+            # Return the Kelley LOWER bound, not the best evaluated point UB: the only caller
+            # (`ll_cut_recourse` -> the Laporte-Louveaux cut) needs a value that does not
+            # exceed the true per-corner minimum, or the cut `θ ≥ Q_nu` can be invalid by up
+            # to JOINT_RECOURSE_GAP_TOL. LB is a valid lower bound by construction (exact
+            # gradients of the convex Q); it is within JOINT_RECOURSE_GAP_TOL of UB here.
+            return LB
         end
     end
 
