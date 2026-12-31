@@ -73,6 +73,8 @@
         @test isapprox(res.welfare, obj_c; rtol = 1e-4)          # welfare match
         @test all(>(0), dlmp_c)                                  # dual-SIGN anchor: positive price
         @test isapprox(vec(res.λ), vec(dlmp_c); atol = 1e-2, rtol = 1e-3)   # DADP match (load-bearing)
+        # Published DADP (−λ) agrees with the final DSO model's network dual (measured 2.2e-7).
+        @test res.price_dual_gap <= 1e-6
     end
 end
 

@@ -244,7 +244,7 @@ closure is the inelastic `−Pdc·tanφ` draw alone, so the device's reactive de
 `q_inject`, OR a flexible-load member's `p_inject·tanφ` term the centralized model folds into
 `:Rq` in the centralized model — would be silently dropped from the network model — genuinely invalid inputs
 still fail loud). `reactive_consensus`'s OWN default (see signature above) resolves
-to `LIVE` whenever [`_any_flexible_reactive`](@ref) finds such a member, so this guard now only
+to `LIVE` whenever `_any_flexible_reactive` finds such a member, so this guard now only
 fires on an EXPLICIT caller override to `OFF`/`CERTIFIED` against such a population — never on
 the default path.
 
@@ -707,6 +707,11 @@ function solve_dso!(
         #     at an IDENTICAL 58 iterations;
         #   * the final solve still runs the full STRICT gate AND the SOC exactness gate, now
         #     preceded by the ladder restore.
+        # The FINAL (`check_exact = true`) solve also takes this lenient path: requiring a
+        # fully OPTIMAL status there was measured to fail on the 784-house case-A T=10
+        # ladder (every conditioning rung ends ALMOST_OPTIMAL or NUMERICAL_ERROR). The
+        # published point is instead certified by the no-slack balance gate, the SOC
+        # exactness gate, and the reported `price_dual_gap` / `dso_final_status` result keys.
         solve_with_retry!(dso.model; dual = false, allow_almost = true)
     end
 

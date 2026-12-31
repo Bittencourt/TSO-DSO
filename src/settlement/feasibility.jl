@@ -255,7 +255,7 @@ Build (mirrors `_mpc_truth_import_acpf`'s production structure, general-T):
     injection fixed the objective only resolves residual numerical freedom —
     mpc_loop.jl's documented rationale).
  2. WARM START from the analytic DistFlow point
-    ([`_analytic_distflow_start!`](@ref) — the degenerate-zero-start remedy;
+    (`_analytic_distflow_start!` — the degenerate-zero-start remedy;
     see the SEAM header for the measured reason the ConvexBranchFlow seed
     variant is unavailable for fixed reverse-flow dispatch).
  3. Gate: `is_solved_and_feasible(model; dual = false, allow_local = true, allow_almost = false)`. Non-convergence ⇒ recorded `:solve_failed` carrying

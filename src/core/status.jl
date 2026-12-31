@@ -30,8 +30,11 @@ Pass `allow_almost=true` ONLY for an intermediate re-solve whose DUALS are NOT r
 whose PRIMAL only needs to be near-feasible — e.g. a mid-loop ADMM subproblem, where the
 interior-point conic backend may stop just shy of its (deliberately tight, centralized-grade)
 gap tolerance under the ρ-penalty, and the outer residual loop self-corrects. It accepts `termination_status ∈ {OPTIMAL, ALMOST_OPTIMAL}` with
-`primal_status ∈ {FEASIBLE_POINT, NEARLY_FEASIBLE_POINT}`. The FINAL/converged solve must
-still use the STRICT gate (`allow_almost=false`) so no near-feasible price is ever published.
+`primal_status ∈ {FEASIBLE_POINT, NEARLY_FEASIBLE_POINT}`. Centralized solves that publish
+duals as prices use the STRICT gate (`allow_almost=false`). The one exception is ADMM's final
+DSO solve, whose published price is the outer multiplier −λ (not a dual of that solve): it
+accepts ALMOST_* (measured necessary at the 784-house scale) and reports its termination
+status and a price–dual gap in the `solve_admm` result instead.
 """
 function assert_solved!(
     model::Model;

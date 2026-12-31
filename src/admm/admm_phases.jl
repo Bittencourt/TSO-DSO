@@ -574,6 +574,22 @@ function _admm_certify(
     # ONE ROW PER BUS: the primary slot's (== every slot on the legacy branch).
     λ_mat = reduce(vcat, (permutedims(-λ[j]) for j in _primary_slots(st)))
 
+    # PRICE–DUAL CERTIFICATE (reported, never thrown): the published DADP is the outer
+    # multiplier −λ; at consensus it should equal the network dual of the active balance
+    # (thesis 3.31) on the final DSO model. `price_dual_gap` is the measured max |DADP − dual|
+    # over the published rows (2-bus fixture 2.2e-7, IEEE-13 3.8e-5 ≈ 4e-6 relative); `NaN`
+    # when the final solve carries no duals.
+    price_dual_gap = if has_duals(dso.model)
+        bp = dso.ctx.constraints[:balance_p]
+        g = 0.0
+        for (k, s) in enumerate(_primary_slots(st)), t in 1:T
+            g = max(g, abs(λ_mat[k, t] - dual(bp[st.slot_bus[s], t])))
+        end
+        g
+    else
+        NaN
+    end
+
     # `mu_q`/`q_devices`: STABLE keys, `nothing` unless LIVE (never bare `μ`).
     mu_q_mat, q_devices = _react_outputs(rmode, st, agr_by_bus)
 
@@ -602,6 +618,11 @@ function _admm_certify(
         agr_utility = agr_utility,
         agr_import = agr_import,
         agr_prices = agr_prices,
+        # Reported price–dual certificate (see above): max |DADP − dual(balance_p)|.
+        price_dual_gap = price_dual_gap,
+        # Termination status of the final DSO solve (it may legitimately be ALMOST_OPTIMAL;
+        # reported so a consumer can see that the published point is not fully OPTIMAL).
+        dso_final_status = termination_status(dso.model),
     )
     # Slot-branch additive keys, ONLY when some bus actually carries several slots (a 1:1 forced
     # slot run keeps the legacy key set bitwise). The slot-lambda agreement certificate is

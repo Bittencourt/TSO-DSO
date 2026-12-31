@@ -493,3 +493,17 @@ end
     @test m !== nothing
     @test f == TSODSO.scenario_filename(s)
 end
+
+@testitem "experiments: seed derivation is pinned (sub_seed / per-house seeds)" tags =
+    [:experiments] begin
+    using TSODSO
+
+    # `sub_seed` and the per-house seeds hash a tuple with `Base.hash`, which Julia does not
+    # promise to keep stable across versions. Measured identical on Julia 1.10.14, 1.11.9 and
+    # 1.12.7. If this item fails on a new Julia, every seeded population (and every golden
+    # derived from one) has silently changed: switch both helpers to a version-stable hash
+    # (e.g. the FNV-1a `_stable_hex64` in experiments/store.jl) and re-derive the goldens.
+    @test TSODSO.sub_seed(42, :population) == 853803553
+    @test TSODSO.sub_seed(7, :profiles) == 3474034998
+    @test TSODSO._case_a_house_seed(123, 5, 17) == 123104135
+end

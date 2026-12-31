@@ -497,7 +497,8 @@ already uses). `α_x_lb` defaults to the bound DERIVED from
 the follower cost's signs, `min(0, c_inv[i])·x_inv_max[i] + Σₜ min(0, c_op[i][t])·y_max`
 (`_integer_alpha_x_lb`; `0.0` for nonnegative costs) — a valid lower bound on
 distributor `i`'s cost slice whatever the signs, so `L = α_op_lb + α_x_lb` stays a valid
-Laporte-Louveaux floor; an explicit `integer.α_x_lb` is the caller's responsibility.
+Laporte-Louveaux floor; an explicit `integer.α_x_lb` above that derived bound is
+rejected with an `ArgumentError`.
 Guards BEFORE any solve call: `integer.K` a positive `Integer`; `integer.α_op_lb` (if
 supplied) `:auto` or a finite `Real`; `integer.α_x_lb` (if supplied) a finite `Real` (no
 `:auto` on this path — omit it for the derived default); NaN/±Inf/other values raise an
@@ -657,6 +658,23 @@ function run_nash!(
                     "epigraph bounds as `integer = (; K, α_op_lb, α_x_lb)` instead",
                 ),
             )
+            # An explicit α_x_lb must not exceed the minimum of distributor idx's cost slice
+            # over the master box (x_inv ∈ [0, x_inv_max], x_op = z ∈ [0, y_max]), which is
+            # exactly `_integer_alpha_x_lb`. A larger value is not a valid lower bound and
+            # would silently invalidate the master LB and the Laporte-Louveaux constant L.
+            # (Exact for nonnegative costs; conservative when a cost is negative, where the
+            # corridor constraints could raise the true minimum above the box minimum.)
+            if haskey(integer, :α_x_lb)
+                derived = _integer_alpha_x_lb(shared, idx, mk.y_max)
+                integer.α_x_lb > derived + 1e-9 * max(1.0, abs(derived)) && throw(
+                    ArgumentError(
+                        "run_nash!: integer.α_x_lb=$(integer.α_x_lb) exceeds distributor " *
+                        "$idx's derived lower bound $derived (the minimum of its cost " *
+                        "slice over the master box) — not a valid epigraph floor; omit " *
+                        "the key to use the derived bound",
+                    ),
+                )
+            end
         end
     end
 

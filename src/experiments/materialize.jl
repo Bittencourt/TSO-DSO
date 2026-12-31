@@ -20,6 +20,10 @@ tag (e.g. `:profiles`, `:population`). Two different tags on the SAME
 master produce DIFFERENT sub-seeds (independent, non-colliding sub-streams); the SAME
 `(master, tag)` pair always produces the SAME sub-seed (deterministic). Never
 touches the global RNG: this is a pure `hash` derivation, not a draw.
+
+`Base.hash` is not guaranteed stable across Julia versions; the derived values are pinned by
+a canary item in `test/test_experiments.jl` (identical on Julia 1.10–1.12), which fails
+loudly if a future Julia changes them.
 """
 sub_seed(master::Integer, tag::Symbol) = Int(hash((master, tag)) % typemax(UInt32))
 
