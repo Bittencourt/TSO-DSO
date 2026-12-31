@@ -1,6 +1,6 @@
 name = "TSODSO"
 uuid = "67a63935-f442-4b9a-93c0-a55ebfb6d374"
-version = "0.1.0"
+version = "4.0.0"
 authors = ["Pedro Bittencourt <pedro.bittencourt@tyrenergia.com.br>"]
 
 [deps]

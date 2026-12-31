@@ -52,9 +52,11 @@ outcomes). See ROADMAP.md v5.0 header.
 - C4 — knife-edge canary: assert IEEE-13 ADMM converges with recorded iters/welfare, so a
   future codegen-level flip is attributable to a commit instead of surfacing as a mystery flake
 
-- NEW — `test/Manifest.toml` resolves only on Julia 1.12 (PrecompileTools `StaticData`
+- ~~NEW — `test/Manifest.toml` resolves only on Julia 1.12 (PrecompileTools `StaticData`
   UndefVarError on 1.10/1.11), so there is no working local path to the test suite on the
-  declared 1.10 compat floor
+  declared 1.10 compat floor~~ **CLOSED**: split into per-minor `test/Manifest-v1.10.toml`,
+  `test/Manifest-v1.11.toml`, and `test/Manifest-v1.12.toml` (matching the root manifest
+  convention) and verified across Julia 1.10.14, 1.11.9, and 1.12.7.
 
 ### Standing hazard — JuliaFormatter docstring data loss
 

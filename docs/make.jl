@@ -25,6 +25,7 @@ for src in (
     "prosumer_welfare.jl",
     "pricing_dlmp.jl",
     "admm.jl",
+    "operational_planning_seam.jl",
     "stackelberg_benders.jl",   # Rung 6
     "nash_diagonalization.jl",  # Rung 7
     "ieee123_impedances.jl",    # real IEEE-123 impedance reduction
@@ -94,6 +95,7 @@ makedocs(;
         "Experiments" => ["The Experiment Harness" => "generated/experiments.md"],
         "Status & Exception Policy" => "status_policy.md",
         "Planning" => [
+            "The Operational-Planning Seam" => "generated/operational_planning_seam.md",
             "Rung 6: Stackelberg-Benders" => "generated/stackelberg_benders.md",
             "Rung 7: Nash Diagonalization & Shared Corridor" => "generated/nash_diagonalization.md",
             "Rung 11: Discrete/Integer Investment Expansion" => "generated/integer_investment.md",

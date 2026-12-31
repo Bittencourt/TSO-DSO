@@ -189,6 +189,7 @@ to the thesis/PSR equations it encodes:
 | — | Meshed Networks + Live Reactive Price | angle recoverability, reactive DLMP |
 | — | The Experiment Harness | `Scenario`, strategies, sweeps, storage |
 | — | Status & Exception Policy | status vocabulary, typed errors |
+| — | The Operational-Planning Seam | z-pin Parameter / coupling dual interface, Benders cut invariants |
 | 6 | Stackelberg–Benders (planning) | PSR N1–N2 note; BilevelJuMP certification |
 | 7 | Nash Diagonalization & Shared Corridor | PSR N1–N2 note, multi-distributor |
 | — | Discrete/Integer Investment Expansion | binary expansion, Laporte–Louveaux cuts |
@@ -313,11 +314,12 @@ unmeasured. Any other status, or the same status from another solve, fails the i
 
 ## Environments and manifests
 
-There is deliberately no root `Manifest.toml`. Resolved environments are committed per
-Julia minor version: `Manifest-v1.10.toml`, `Manifest-v1.11.toml` and
-`Manifest-v1.12.toml`, which Pkg selects automatically. They were verified on Julia
-1.10.11, 1.11.9 and 1.12.x; the assumption is the minimum patch of each minor, and a newer
-Julia minor resolves fresh from `Project.toml`.
+There is deliberately no root `Manifest.toml` or unversioned `test/Manifest.toml`.
+Resolved environments are committed per Julia minor version (`Manifest-v1.10.toml`,
+`Manifest-v1.11.toml` and `Manifest-v1.12.toml`, and matching `test/Manifest-v1.10.toml`,
+`test/Manifest-v1.11.toml` and `test/Manifest-v1.12.toml`), which Pkg selects
+automatically. They were verified on Julia 1.10, 1.11 and 1.12; a newer Julia minor
+resolves fresh from `Project.toml`.
 
 ## Status
 
@@ -328,12 +330,15 @@ Julia minor resolves fresh from `Project.toml`.
 | v2.1 Validation & Reproduction | AC oracle, reactive DLMP, real IEEE-123 impedances, directional thesis reproduction | ✅ shipped 2026-07-26 |
 | v3.0 Research Extension Rungs | overvoltage-capable restriction, MPC/rolling-horizon/RTP, stochastic scenarios, meshed + 4Q-BESS, integer investment, IEEE-8500 benchmark | ✅ shipped 2026-08-24 |
 | v4.0 Correctness & Depth | model-correctness audit fixes, shared exactness gate, genuine bilevel planning, declarative `Scenario`/strategy architecture, API and test hygiene | ✅ shipped 2026-10-08 |
+| v5.0 Aggregator Layer at Scale | parallel ADMM, 784-house Case A population, settlement & equity ledger, EV/HP/smart-inverter devices, aggregator actor, flexibility market, IEEE-8500 headline | 🚧 scoped |
 
 At the v4.0 release the full suite passes locally on Julia 1.12 (about 32,000 assertions,
-0 failures, 5 documented expected-broken items), and CI is green on Julia 1.10, 1.11 and 1.12. The next milestone is not yet scoped. Known open items:
+0 failures, 5 documented expected-broken items), and CI is green on Julia 1.10, 1.11 and 1.12.
+Milestone **v5.0 (Aggregator Layer at Scale)** is scoped and ready to plan (starting with
+parallel-ready ADMM and gating measurements). Known open items:
 a battery-complementarity failure of the default demo at seed 42, a solver-status issue in
-`fit_baseline` on Julia 1.12.7 (tracked as expected-broken), and an open research question on
-the LinDistFlow-copy voltage bound under reverse flow.
+`fit_baseline` on Julia 1.12.7 (tracked as expected-broken, targeted for v5.0), and an
+open research question on the LinDistFlow-copy voltage bound under reverse flow.
 
 ## Theory sources
 

@@ -752,7 +752,7 @@ version = "1.0.3"
 deps = ["CSV", "Clarabel", "Compat", "DataFrames", "DrWatson", "HiGHS", "Ipopt", "JuMP", "SparseArrays", "StableRNGs"]
 path = ".."
 uuid = "67a63935-f442-4b9a-93c0-a55ebfb6d374"
-version = "0.1.0"
+version = "4.0.0"
 
     [deps.TSODSO.extensions]
     TSODSOGurobiExt = "Gurobi"

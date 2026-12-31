@@ -47,11 +47,11 @@
 # `(kind, file, item, test expression)` with a count, so a NEW `@test_broken` / `broken=` /
 # `@test_skip` inside an already-allowed item also fails.
 #
-# TestItemRunner version per CI leg: test/Manifest.toml (resolved on Julia 1.12) pins
-# TestItemRunner 1.1.5, which the Julia 1.12 leg uses; on Julia 1.10 `Pkg.test` re-resolves
-# the test sandbox and loads TestItemRunner 1.3.x (1.3.2 measured on 1.10.11). The two lay
-# out item testsets differently, so the expected-broken guard locates the item level
-# structurally (`item_index` in runner_support.jl), not at a fixed depth.
+# TestItemRunner version per CI leg: test/Manifest-v1.12.toml pins TestItemRunner 1.1.5
+# (used by the Julia 1.12 leg), while test/Manifest-v1.10.toml and test/Manifest-v1.11.toml
+# pin TestItemRunner 1.2.x (and Pkg.test sandboxes on 1.10/1.11 may resolve 1.2.x/1.3.x).
+# These versions lay out item testsets differently, so the expected-broken guard locates
+# the item level structurally (`item_index` in runner_support.jl), not at a fixed depth.
 #
 # Discovery root: `TestItemRunner.run_tests(test_dir)` rather than `@run_package_tests`.
 # TestItemRunner (1.1.5 and 1.3.x) `walkdir`s and PARSES every `.jl` file below its root

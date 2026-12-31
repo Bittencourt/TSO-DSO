@@ -62,9 +62,9 @@ end
 Position of the `@testitem` testset in a Broken record's testset `path`, found structurally
 rather than at a fixed depth: the item is the child of the first testset below the root whose
 description ends in `.jl` (the per-file testset). This does not depend on the TestItemRunner
-version's layout: 1.1.5 (resolved by test/Manifest.toml, Julia 1.12) names each file testset
-by its path relative to test/ under a flat `TSODSO / Package / <file> / <item>`, while 1.3.x
-(what `Pkg.test` re-resolves to on Julia 1.10, where that manifest is not used) builds a
+version's layout: 1.1.5 (resolved by test/Manifest-v1.12.toml, Julia 1.12) names each file testset
+by its path relative to test/ under a flat `TSODSO / Package / <file> / <item>`, while 1.2.x/1.3.x
+(resolved on Julia 1.10/1.11) builds a
 directory tree (`... / <dir> / <file> / <item>`, or a collapsed `<dir>/<file>`), which puts
 the item one level deeper when test/ has a subdirectory with several files. Returns `nothing`
 for a record above item level (no file component, or nothing below it).
