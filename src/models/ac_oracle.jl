@@ -48,23 +48,28 @@ tree edge `i → j` carrying branch `b` with impedance `z = r + jx` and complex 
     V_j = V_i − z · conj(S) / conj(V_i)
 
 (the branch current is `I = conj(S)/conj(V_i)` from `S = V_i·conj(I)`, and `V_j = V_i − z·I`).
-Because a stored `Branch(from, to, …)` need not point parent→child in the BFS tree order that
+Because a stored `Branch(from, to, …)` need not point parent→child in the tree traversal —
 `assert_radial` guarantees only a TREE, never a topological branch sort — the adjacency keeps
 a SIGNED branch index (positive = the branch's own `(from,to)` direction, negative = its
-reverse) and flips the sign of `S` when traversing the branch backwards, so `S` is always the
-power flowing toward the child `j`.
+reverse). A branch traversed WITH its stored orientation contributes its sending-end flow
+`S = S_b = P_b + jQ_b`; a branch traversed AGAINST its stored orientation (`bsigned < 0`)
+contributes the negated RECEIVING-end flow `S = −(S_b − z·l_b)` (where the branch loss
+`z·l_b` is charged at the `to` end, matching `ConvexBranchFlow`'s KCL convention; for
+lossless formulations such as `LinDistFlow` whose `pf_vars` carries no `:l`, the loss term
+is zero).
 
-Validation: a sign or conjugate error would silently
-produce a wrong angle with no solver error to warn you, so this recursion is certified against a
-hand-derived closed-form 2-bus phasor (`V₂ = 0.998 − 0.0015im` at the fixture point) by
-`test/test_ac_oracle.jl` BEFORE it is trusted on
-IEEE-13/123.
+Validation: a sign, conjugate, or backward-edge loss error would silently produce a wrong
+angle with no solver error to warn you, so this recursion is certified against hand-derived
+closed-form 2-bus phasors in both forward (`V₂ = 0.998 − 0.0015im`) and reversed-branch
+(`Branch(2, 1, …)`) orientations by `test/test_ac_oracle.jl` BEFORE it is trusted on
+IEEE-13/123/8500.
 """
 function recover_voltage_angles(ctx::ModelContext)
     feeder = _require_feeder(ctx)
     T = _require_T(ctx)
     pv = _require_pf_vars(ctx)
     N = length(feeder.buses)
+    has_l = hasproperty(pv, :l)
 
     # Signed-branch adjacency: bus -> list of (neighbor_bus, signed_branch_index). Mirrors
     # assert_radial's adjacency-build loop (data/topology.jl) but KEEPS the branch index, signed
@@ -81,7 +86,7 @@ function recover_voltage_angles(ctx::ModelContext)
         # Root reference: angle 0, magnitude √(v_root) (no upstream drop at the frontier).
         Vphasor[feeder.root, t] = sqrt(value(pv.v[feeder.root, t])) + 0.0im
 
-        # BFS outward from the root (mirror assert_radial's seen/queue shape).
+        # Tree traversal outward from the root (mirror assert_radial's seen/queue shape).
         visited = falses(N)
         visited[feeder.root] = true
         queue = [feeder.root]
@@ -92,12 +97,16 @@ function recover_voltage_angles(ctx::ModelContext)
                 b = abs(bsigned)
                 br = feeder.branches[b]
                 z = Complex(br.r, br.x)
-                # S = power flowing toward the child j. The branch stores (P,Q) in its own
-                # (from -> to) direction; flip the sign when traversing it backwards so S always
-                # points i -> j.
-                S =
-                    bsigned > 0 ? Complex(value(pv.P[b, t]), value(pv.Q[b, t])) :
-                    -Complex(value(pv.P[b, t]), value(pv.Q[b, t]))
+                # S = power flowing toward the child j, measured at parent i. Forward edges
+                # use the stored sending-end flow S_b at br.from; backward edges use the
+                # negated receiving-end flow −(S_b − z·l_b) at br.to (the loss z·l is
+                # charged at the branch's `to` end; zero for lossless models lacking `:l`).
+                S = if bsigned > 0
+                    Complex(value(pv.P[b, t]), value(pv.Q[b, t]))
+                else
+                    loss = has_l ? z * value(pv.l[b, t]) : zero(ComplexF64)
+                    -(Complex(value(pv.P[b, t]), value(pv.Q[b, t])) - loss)
+                end
                 # Baran–Wu downstream phasor: V_j = V_i − z · conj(S)/conj(V_i).
                 Vphasor[j, t] = Vphasor[i, t] - z * conj(S) / conj(Vphasor[i, t])
                 visited[j] = true

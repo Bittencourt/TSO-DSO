@@ -67,15 +67,12 @@ orientation contributes its own sending-end flow, `S = S_b = P_b + jQ_b` (measur
 the negated RECEIVING-end flow `S = −(S_b − z·ℓ_b)` — the flow toward the child, measured
 at the parent, which here is the branch's own `to` end where this project charges the loss
 (`ConvexBranchFlow`'s KCL convention). A bare sign flip `−S_b` alone would be off by the
-branch's own `|z|²·ℓ_b/|V|` per backward edge — the same bug class as (see
-[`recover_lossfree_shadow_voltage`](@ref)'s "Branch orientation" note), material on this
-fixture's `:heterogeneous` impedances (`~0.002–0.015`, the same order as the certified
-residuals). NOTE: `recover_voltage_angles` itself still carries the bare
-flip (left untouched here — negligible on its lightly-impedanced radial fixtures,
-`~1e-5`; flagged for a follow-up plan rather than silently diverging from its "verbatim"
-claim). The chord-tracking addition: the instant a branch `b` is used to reach an unvisited
-bus, `tree_edges[b]` is marked `true`. Any branch never so marked is a **chord** — for the
-committed `MeshFixtures.mesh_feeder` diamond (`nB=4`, `N-1=3`) there is exactly one.
+branch's own `|z|²·ℓ_b/|V|` per backward edge — the same bug class as
+[`recover_lossfree_shadow_voltage`](@ref)'s "Branch orientation" note (fixed in both this
+function and [`recover_voltage_angles`](@ref)). The chord-tracking addition: the instant a
+branch `b` is used to reach an unvisited bus, `tree_edges[b]` is marked `true`. Any branch
+never so marked is a **chord** — for the committed `MeshFixtures.mesh_feeder` diamond
+(`nB=4`, `N-1=3`) there is exactly one.
 
 For every chord `b` (endpoints `(from, to)`, impedance `z_b`) and every hour `t`: using the
 chord's OWN solved `(P_b, Q_b)` (never traversal-sign-flipped — this evaluates the branch's
@@ -195,16 +192,11 @@ function certify_angle_recoverable!(
     end
 
     # Recover phasors along a DFS spanning tree (pop! on a Vector is LIFO -- a depth-first
-    # walk; any spanning tree suffices) using recover_voltage_angles's
-    # recursion with TWO deliberate changes relative to ac_oracle.jl:
-    #  (1) chord tracking: tree_edges[b] = true is marked the
-    #      instant branch b is used to reach an unvisited bus. tree_edges is purely
-    #      topological (independent of t, since the traversal order never depends on the
-    #      solved values), so re-marking it identically on every t is harmless.
-    #  (2) backward-edge flow correction: a branch traversed AGAINST its
-    #      stored orientation uses the negated RECEIVING-end flow -(S_b - z*l_b), never the
-    #      bare flip -S_b that recover_voltage_angles still carries (left untouched
-    #      here; flagged for follow-up) -- see the docstring's Algorithm section.
+    # walk; any spanning tree suffices) using recover_voltage_angles's exact recursion
+    # (including the backward-edge receiving-end flow −(S_b − z·l_b)) PLUS chord tracking:
+    # `tree_edges[b] = true` is marked the instant branch `b` is used to reach an unvisited
+    # bus. `tree_edges` is purely topological (independent of `t`), so re-marking it on
+    # every `t` is harmless.
     tree_edges = falses(nB)
     Vphasor = Matrix{ComplexF64}(undef, N, T)
     for t in 1:T

@@ -69,6 +69,59 @@
     end
 end
 
+@testitem "ac_oracle: recover_voltage_angles subtracts z*l on backward-traversed branch and handles lossless pf_vars" tags =
+    [:ac_oracle] begin
+    using TSODSO
+    using TSODSO: LP, Bus, Branch, Feeder
+    using JuMP
+
+    # 2-bus radial feeder with root at bus 1 and branch stored REVERSED (from=2 -> to=1),
+    # r = 0.05, x = 0.10. True current 1 -> 2 is I₁₂ = 0.4 - 0.2im (l = |I₁₂|² = 0.20):
+    #   V₁ = 1.0 + 0.0im (v₁ = 1.0)
+    #   V₂ = V₁ - (0.05 + 0.10im)(0.4 - 0.2im) = 0.96 - 0.03im (v₂ = 0.9225)
+    # Stored sending-end flow at br.from = 2 (flowing 2 -> 1, I₂₁ = -I₁₂):
+    #   S_b = V₂ * conj(-I₁₂) = -0.390 - 0.180im  (|S_b|² / v₂ = 0.1845 / 0.9225 = 0.20 = l)
+    # Receiving-end flow at bus 1 negated toward bus 2:
+    #   -(S_b - z*l) = 0.400 + 0.200im -> recovers V₂ = 0.96 - 0.03im exactly.
+    # A bare -S_b flip would miss by |z|²*l = 0.0025 pu (V₂_wrong = 0.9625 - 0.03im).
+    feeder = Feeder(
+        [Bus(1, 0.90, 1.10, true), Bus(2, 0.90, 1.10, false)],
+        [Branch(2, 1, 0.05, 0.10, 10.0)],
+        1,
+    )
+    T, N, B = 1, 2, 1
+    model = Model(select_optimizer(LP()))
+    @variable(model, v[1:N, 1:T])
+    @variable(model, P[1:B, 1:T])
+    @variable(model, Q[1:B, 1:T])
+    @variable(model, l[1:B, 1:T])
+    fix(v[1, 1], 1.0; force = true)
+    fix(v[2, 1], 0.9225; force = true)
+    fix(P[1, 1], -0.390; force = true)
+    fix(Q[1, 1], -0.180; force = true)
+    fix(l[1, 1], 0.20; force = true)
+    @objective(model, Max, 0)
+    optimize!(model)
+
+    ctx = TSODSO.ModelContext(model)
+    ctx.feeder = feeder
+    ctx.T = T
+    ctx.pf_vars = (; v, P, Q, l)
+
+    Vphasor = TSODSO.recover_voltage_angles(ctx)
+    @test isapprox(Vphasor[1, 1], 1.0 + 0.0im; atol = 1e-12)
+    @test isapprox(Vphasor[2, 1], 0.96 - 0.03im; atol = 1e-12)
+    @test isapprox(abs2(Vphasor[2, 1]), 0.9225; atol = 1e-12)
+
+    # Lossless formulation (e.g. LinDistFlow): pf_vars carries no `:l` field -> l = 0.
+    ctx_lossless = TSODSO.ModelContext(model)
+    ctx_lossless.feeder = feeder
+    ctx_lossless.T = T
+    ctx_lossless.pf_vars = (; v, P, Q)
+    V_ll = TSODSO.recover_voltage_angles(ctx_lossless)
+    @test isapprox(V_ll[2, 1], 0.9625 - 0.03im; atol = 1e-12)
+end
+
 @testitem "ac_oracle: assert_ac_exact! is defined" tags = [:ac_oracle] begin
     using TSODSO
 
