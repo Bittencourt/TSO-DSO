@@ -31,7 +31,7 @@ byte iterable, rendered as exactly 16 zero-padded lowercase hex characters. Used
 [`scenario_filename`](@ref) to fold `probabilities` — a
 `Vector{Float64}` DrWatson's `default_allowed` filter silently DROPS from `savename` —
 back into the filename. Deliberately NOT `Base.hash`, whose value is only stable within
-a single Julia version (this project tests 1.10 LTS and 1.11+), and dependency-free (no
+a single Julia version (this project supports several Julia minors), and dependency-free (no
 SHA import; `Project.toml` is untouched).
 """
 function _stable_hex64(bytes)

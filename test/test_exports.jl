@@ -192,21 +192,19 @@
     @test !isempty(owners)
     @test all(kv -> length(kv.second) == 1, owners)
 
-    # `public` (Julia >= 1.11) is visible without being exported.
-    @static if VERSION >= v"1.11"
-        @test Base.ispublic(TSODSO, :SOCP)
-        @test !Base.isexported(TSODSO, :SOCP)
-        @test Base.ispublic(TSODSO, :solve_follower!)
-        @test !Base.isexported(TSODSO, :record!)
-        # Per-unit base helpers used by the Rung-0 tutorial are public API.
-        @test all(
-            n -> Base.ispublic(TSODSO, n) && !Base.isexported(TSODSO, n),
-            (:PerUnitBase, :Z_base, :I_base, :to_pu_impedance, :to_pu_power),
-        )
-        # Doc-linked return type of `build_mpc_window` and the ADMM capability trait.
-        @test all(
-            n -> Base.ispublic(TSODSO, n) && !Base.isexported(TSODSO, n),
-            (:MpcWindow, :admm_supported),
-        )
-    end
+    # `public` is visible without being exported.
+    @test Base.ispublic(TSODSO, :SOCP)
+    @test !Base.isexported(TSODSO, :SOCP)
+    @test Base.ispublic(TSODSO, :solve_follower!)
+    @test !Base.isexported(TSODSO, :record!)
+    # Per-unit base helpers used by the Rung-0 tutorial are public API.
+    @test all(
+        n -> Base.ispublic(TSODSO, n) && !Base.isexported(TSODSO, n),
+        (:PerUnitBase, :Z_base, :I_base, :to_pu_impedance, :to_pu_power),
+    )
+    # Doc-linked return type of `build_mpc_window` and the ADMM capability trait.
+    @test all(
+        n -> Base.ispublic(TSODSO, n) && !Base.isexported(TSODSO, n),
+        (:MpcWindow, :admm_supported),
+    )
 end

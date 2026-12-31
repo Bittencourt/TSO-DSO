@@ -280,7 +280,8 @@ include("experiments/mpc_loop.jl")
 include("experiments/run_stochastic.jl")
 
 # --- Advanced API: documented and stable but not exported (qualify as `TSODSO.name`) ---
-# Declared with Compat's `@compat public` so that `public` also works on Julia 1.10.
+# Declared with Compat's `@compat public` (originally for Julia 1.10, which lacks the
+# `public` keyword; harmless on the 1.11 floor).
 
 # Units: the per-unit base and its ingestion-time conversion helpers.
 @compat public PerUnitBase, Z_base, I_base, to_pu_impedance, to_pu_power

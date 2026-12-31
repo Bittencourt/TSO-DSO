@@ -112,7 +112,7 @@ makedocs(;
     # this build gate; and every `api.md` `@autodocs` block must keep `:constant` in its
     # `Order`, or the first docstring added to an exported constant in that section turns
     # into a delayed build failure here. `:cross_references` stays in `warnonly` (broken
-    # `@ref`s remain non-fatal, cross-version-safe on the 1.10 LTS floor)
+    # `@ref`s remain non-fatal, cross-version-safe across the supported Julia minors)
     # so an unrelated stray link doesn't break the docs deploy.
     checkdocs = :exports,
     warnonly = [:cross_references],

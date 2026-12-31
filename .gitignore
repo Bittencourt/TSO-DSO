@@ -1,7 +1,7 @@
 # Julia package .gitignore
 #
 # Reproducibility: dependency resolution is pinned by the committed per-minor manifests
-# Manifest-v1.10.toml, Manifest-v1.11.toml and Manifest-v1.12.toml (at the repo root and
+# Manifest-v1.11.toml and Manifest-v1.12.toml (at the repo root and
 # under test/), which Pkg selects automatically by Julia minor version. There is
 # deliberately no unversioned root Manifest.toml or test/Manifest.toml.
 # docs/ and bench/ keep single unversioned manifests that stay tracked.

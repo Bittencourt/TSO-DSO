@@ -48,8 +48,8 @@
 # `@test_skip` inside an already-allowed item also fails.
 #
 # TestItemRunner version per CI leg: test/Manifest-v1.12.toml pins TestItemRunner 1.1.5
-# (used by the Julia 1.12 leg), while test/Manifest-v1.10.toml and test/Manifest-v1.11.toml
-# pin TestItemRunner 1.2.x (and Pkg.test sandboxes on 1.10/1.11 may resolve 1.2.x/1.3.x).
+# (used by the Julia 1.12 leg), while test/Manifest-v1.11.toml pins TestItemRunner 1.3.x
+# (and Pkg.test sandboxes on 1.11 may resolve 1.2.x/1.3.x).
 # These versions lay out item testsets differently, so the expected-broken guard locates
 # the item level structurally (`item_index` in runner_support.jl), not at a fixed depth.
 #

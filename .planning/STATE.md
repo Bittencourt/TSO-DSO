@@ -56,7 +56,9 @@ outcomes). See ROADMAP.md v5.0 header.
   UndefVarError on 1.10/1.11), so there is no working local path to the test suite on the
   declared 1.10 compat floor~~ **CLOSED**: split into per-minor `test/Manifest-v1.10.toml`,
   `test/Manifest-v1.11.toml`, and `test/Manifest-v1.12.toml` (matching the root manifest
-  convention) and verified across Julia 1.10.14, 1.11.9, and 1.12.7.
+  convention) and verified across Julia 1.10.14, 1.11.9, and 1.12.7. **UPDATE 2026-12-30**:
+  Julia compat floor raised to 1.11 (CI dropped 1.10 after a marginal Clarabel cone ratio on the
+  MPC happy-path fixture); `Manifest-v1.10.toml` and `test/Manifest-v1.10.toml` removed.
 
 ### Standing hazard — JuliaFormatter docstring data loss
 
@@ -285,7 +287,7 @@ Recent decisions affecting current work:
 - [Phase 31-04]: run_nash! integer kwarg: fresh build_master_integer per best response via solve_stackelberg!'s master= keyword; exact-binary-state Dict cycle detection (never tolerance); found+fixed a Rule-1 bug in solve_follower!(::DistributorView) -- a confirmed MOI.INFEASIBLE without a Farkas ray was previously an unrecoverable error, now returns feasible=false (v=NaN,u=NaN) since corner_recourse's own ternary search only reads .feasible
 - [Phase 31]: 31-05 docs refresh: integer-extension deviation documented as two independent axes (target variable y_inv/N2 vs x_inv/N1; mechanism Laporte-Louveaux vs Lagrangian relaxation)
 - [Phase 31]: User force-added (git add -f) the two refreshed writeup PDFs despite the project-wide .gitignore convention (track .typ source, regenerate PDF); .gitignore itself left untouched
-- [Phase 31]: 31-06 (phase close): golden-move audit exit 0 (base 36e3c1e); consolidated 31-FINDINGS.md; orchestrator certified full suite 31190/0/0/5 (+99 over Phase-30, zero regressions, zero new broken); post-certification code review found 2 OPEN critical findings (CR-01 integer cycle-detection false positive, CR-02 vacuous VE selection on the shipped interior-cap fixture) -- user stopped autonomous mode before a fix round, so phase is test-certified but explicitly NOT marked verified
+- [Phase 31]: 31-06 (phase close): golden-move audit exit 0 (base 36e3c1e); consolidated 31-FINDINGS.md; orchestrator certified full suite 31190/0/0/5 (+99 over Phase-30, zero regressions, zero new broken); post-certification code review found 2 OPEN critical findings (CR-01 integer cycle-detection false positive, CR-02 vacuous VE selection on the shipped interior-cap fixture) -- user stopped autonomous mode before a fix round, so phase is test-certified but explicitly NOT marked verified **(SUPERSEDED: CR-01/CR-02 fixed 2026-10-03 -- see Blockers/Concerns below)**
 - [Phase 35]: 35-02: harness ADMM gate = hybrid floor; --admm-atol finite only; Inf only in labelled DIAGNOSTIC_BYPASS
 - [Phase 38]: 38-01: _socp_cone_check is the single non-throwing cone-exactness kernel; assert_socp_exact! delegates to it (verdict/message/return unchanged)
 - [Phase 38]: 38-02: MPC first tier = _socp_cone_check(o.ctx).maxratio (hybrid floor); shortfall-fixture t=4 escalation on 1.12.7 accepted as a measured explained move (no test asserts it); happy-path worst ratio 0.938 kept, tau not raised
@@ -365,7 +367,10 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-None yet.
+Three open todos in `.planning/todos/pending/` (all need `/gsd-debug` or a modelling decision):
+- `2026-10-06-fit-baseline-almost-optimal-julia-1-12-7.md` -- also observed on Julia 1.11.9 (2026-12-30)
+- `2026-10-06-investigate-demo-seed-42-battery-complementarity.md`
+- `2026-10-07-linDistFlow-copy-vmax-bound-breaks-relaxation-under-reverse-flow.md`
 
 ### Blockers/Concerns
 

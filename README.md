@@ -119,7 +119,7 @@ Every downstream extension rests on validated, citable ground:
 
 ## Quickstart
 
-Requires Julia ≥ 1.10 (CI runs 1.11 / 1.12).
+Requires Julia ≥ 1.11 (CI runs 1.11 / 1.12).
 
 ```julia
 using Pkg
@@ -315,11 +315,10 @@ unmeasured. Any other status, or the same status from another solve, fails the i
 ## Environments and manifests
 
 There is deliberately no root `Manifest.toml` or unversioned `test/Manifest.toml`.
-Resolved environments are committed per Julia minor version (`Manifest-v1.10.toml`,
-`Manifest-v1.11.toml` and `Manifest-v1.12.toml`, and matching `test/Manifest-v1.10.toml`,
-`test/Manifest-v1.11.toml` and `test/Manifest-v1.12.toml`), which Pkg selects
-automatically. They were verified on Julia 1.10, 1.11 and 1.12; a newer Julia minor
-resolves fresh from `Project.toml`.
+Resolved environments are committed per Julia minor version (`Manifest-v1.11.toml` and
+`Manifest-v1.12.toml`, and matching `test/Manifest-v1.11.toml` and
+`test/Manifest-v1.12.toml`), which Pkg selects automatically. They were verified on Julia
+1.11 and 1.12; a newer Julia minor resolves fresh from `Project.toml`.
 
 ## Status
 

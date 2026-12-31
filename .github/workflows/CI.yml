@@ -29,12 +29,12 @@ jobs:
         arch:
           - x64
     steps:
-      - uses: actions/checkout@v4
-      - uses: julia-actions/setup-julia@v2
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.version }}
           arch: ${{ matrix.arch }}
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
       # Prove clean-checkout resolution against the committed per-Julia-minor
       # Manifest-v1.x.toml (there is no root Manifest.toml; Pkg picks the file
       # matching the running minor version).
@@ -45,7 +45,7 @@ jobs:
           # Per-push CI runs the fast set only; the nightly `slow` workflow runs the rest.
           TSODSO_TEST_SET: fast
       - uses: julia-actions/julia-processcoverage@v1
-      - uses: codecov/codecov-action@v4
+      - uses: codecov/codecov-action@v7
         with:
           files: lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -68,8 +68,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: julia-actions/setup-julia@v2
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
         with:
           # PINNED to the exact patch recorded in scripts/jet_baseline.txt's
           # "# Header versions: JET ..., Julia ..." line. Baseline signatures embed inferred
@@ -77,7 +77,7 @@ jobs:
           # red with NEW/FIXED churn unrelated to the commit. Bump this version together
           # with `scripts/jet_check.jl --update` (and commit the rewritten baseline).
           version: '1.12.7'
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
       - name: Instantiate environments
         shell: bash
         run: |
@@ -96,8 +96,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: julia-actions/setup-julia@v2
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
         with:
           version: '1.11'
       - name: Install JuliaFormatter and check formatting
@@ -142,7 +142,7 @@ jobs:
         # already failing regardless of what this step reports -- always() only
         # controls whether this step RUNS, not whether its result can override an
         # earlier failure. HEAD is the correct comparison ref: nothing else writes to
-        # src/ext/test/docs between actions/checkout@v4 and this step, so `git show
+        # src/ext/test/docs between actions/checkout@v7 and this step, so `git show
         # HEAD:<path>` still holds the untouched pre-format checkout while the working
         # tree already holds whatever the pinned formatter just wrote (in either the
         # pass or fail branch).
@@ -178,8 +178,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: julia-actions/setup-julia@v2
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
         with:
           # Must match the Julia version docs/Manifest.toml was resolved with
           # (julia_version = "1.12.5"): the committed docs manifest references the
@@ -187,7 +187,7 @@ jobs:
           # Julia (e.g. 1.11) fails with "Could not locate the source code". Keep this
           # in lockstep with docs/Manifest.toml's julia_version if the docs env is re-resolved.
           version: '1.12'
-      - uses: julia-actions/cache@v2
+      - uses: julia-actions/cache@v3
       # Explicit docs-env instantiate: docs/Manifest.toml (which includes
       # CairoMakie) must be installed here — the `format` job above has no
       # instantiate step because it never loads project code, but `docs` builds a real

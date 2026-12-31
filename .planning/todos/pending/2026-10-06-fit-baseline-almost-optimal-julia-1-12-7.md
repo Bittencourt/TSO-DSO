@@ -21,4 +21,7 @@ Decision: the src behaviour (strict `assert_solved!` for the FIT baseline) was i
 changed. Open question: tighten the FIT-OPT solve (Clarabel settings or problem scaling) so it
 reaches OPTIMAL on 1.12.7, or knowingly accept ALMOST_* for this batteryless baseline.
 
+Update 2026-12-30: the same gated `@test_broken` path also fires on Julia 1.11.9 (local run,
+root `Manifest-v1.11.toml`), so this is not 1.12.7-specific.
+
 Start with `/gsd-debug`. Do not loosen the gate or the status policy without evidence.
