@@ -119,7 +119,7 @@ Every downstream extension rests on validated, citable ground:
 
 ## Quickstart
 
-Requires Julia ≥ 1.10 (CI runs 1.10 / 1.11 / 1.12).
+Requires Julia ≥ 1.10 (CI runs 1.11 / 1.12).
 
 ```julia
 using Pkg
@@ -262,8 +262,8 @@ exported symbol fails the build.
 | `fast` | items not tagged `:slow` (about 484 items, roughly 9 minutes locally) |
 | `slow` | only the `:slow` items (38) |
 
-Any other value is an error. CI on push and pull request runs `fast`; the `slow` workflow
-runs everything on Julia 1.10 and 1.12 on every push to `main`, nightly, and on manual
+Any other value is an error. CI on push and pull request runs `fast` on Julia 1.11 and 1.12;
+the `slow` workflow runs everything on Julia 1.12 on every push to `main`, nightly, and on manual
 dispatch. Each push to `main` has its own concurrency group (keyed on the pushed commit), so
 no push's full-suite run is cancelled or replaced by a later one; a burst of merges runs in
 parallel. A single push carrying several commits is tested at its head commit.
@@ -333,7 +333,7 @@ resolves fresh from `Project.toml`.
 | v5.0 Aggregator Layer at Scale | parallel ADMM, 784-house Case A population, settlement & equity ledger, EV/HP/smart-inverter devices, aggregator actor, flexibility market, IEEE-8500 headline | 🚧 scoped |
 
 At the v4.0 release the full suite passes locally on Julia 1.12 (about 32,000 assertions,
-0 failures, 5 documented expected-broken items), and CI is green on Julia 1.10, 1.11 and 1.12.
+0 failures, 5 documented expected-broken items), and CI tests Julia 1.11 and 1.12.
 Milestone **v5.0 (Aggregator Layer at Scale)** is scoped and ready to plan (starting with
 parallel-ready ADMM and gating measurements). Known open items:
 a battery-complementarity failure of the default demo at seed 42, a solver-status issue in

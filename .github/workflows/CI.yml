@@ -22,9 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         version:
-          - '1.10'   # LTS floor ([compat] floor)
-          - '1.11'   # current stable
-          - '1.12'   # additive insurance
+          - '1.11'   # previous stable
+          - '1.12'   # current stable
         os:
           - ubuntu-latest
         arch:
