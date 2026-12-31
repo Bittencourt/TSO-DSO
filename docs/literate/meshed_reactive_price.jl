@@ -3,9 +3,11 @@
 # Every prior "Models" page in this manual — every rung from Rung 0's toy DC feeder through
 # Rung 9's stochastic extensive form — solves a genuinely RADIAL feeder: `Feeder`/`assert_radial`
 # admit only a tree (`nB == N-1`). This page fills the meshed slot with a
-# genuine LOOP topology, solved through the SAME `ConvexBranchFlow` constraint set (KCL,
-# v-drop, rotated cone, exactness copy, apparent-power cone) via [`MeshedFlow`](@ref)'s pure
-# delegation — the formulation itself required zero new constraint-writing code. What
+# genuine LOOP topology, solved by [`MeshedFlow`](@ref): the standard angle-relaxed SOC
+# branch-flow relaxation of a meshed network (Farivar & Low 2013), built from the SAME
+# shared `ConvexBranchFlow` body (KCL, true voltage drop, rotated cone, apparent-power cone)
+# with the radial LinDistFlow exactness copy switched OFF — why that copy must go on a loop
+# is derived just below. What
 # genuinely IS new is validation: a meshed relaxation's SOCP is provably ALWAYS conic-feasible
 # (Low, arXiv:1405.0814), so the existing per-branch cone gate (`assert_socp_exact!`) cannot,
 # by itself, tell a genuine AC operating point apart from a loop-inconsistent one (a known
@@ -23,22 +25,33 @@ using TSODSO, JuMP
 
 # ## Building the 4-bus diamond loop fixture
 #
-# **Honest deviation, documented here rather than smoothed over:** the original design
-# called for a literal 3-bus triangle (branches `(1,2),(2,3),(3,1)`). It was
-# discovered — and empirically confirmed — that this topology is mathematically INCOMPATIBLE with
-# `MeshedFlow`'s mandated pure delegation to `ConvexBranchFlow.contribute!`: `ConvexBranchFlow`
-# fixes both the true squared-voltage `v[root]` and its exactness-copy `v̂[root]` to the SAME
-# value, and subtracting the `v`/`v̂` phasor-magnitude recursions around ANY closed cycle forces
-# `Σ ε_b·(r_b²+x_b²)·l_b = 0`. On an ODD, consistently-oriented cycle (the literal triangle)
-# every `ε_b = +1`, so — since every loss `l_b ≥ 0` — the identity forces `l_b = 0` on EVERY
-# loop branch, which forces `P_b = Q_b = 0` too: the model can carry NO real power around such
-# a cycle, and even an infinitesimal asymmetric load is `INFEASIBLE` (reproduced live just
-# below). The committed fixture is instead a 4-bus **diamond** — root 1 branching to buses 2
-# and 3, both merging at bus 4 — the natural alternative topology.
-# Its cycle (`1→2→4→3→1`) is EVEN-length with an even `ε` split (`+1,+1,-1,-1`), turning the
-# forced identity into a genuine, non-degenerate BALANCE between the two parallel paths rather
-# than a zero-forcing pin. `MeshedFlow.contribute!` itself needed zero changes — this is a
-# fixture-topology choice, never a formulation change.
+# **Why the exactness copy is omitted on a mesh — an honest correction.** An earlier version
+# of `MeshedFlow` delegated to the full radial `ConvexBranchFlow` body, INCLUDING the
+# LinDistFlow exactness copy `v̂` (thesis 3.43, with its bounds 3.45). On a tree that copy
+# is harmless; on a loop it is not. Both `v` and `v̂` are fixed to the same value at the
+# root and must each "return to themselves" around any closed cycle. Subtracting the `v`
+# drop recursion (3.33) from the `v̂` recursion (3.43) cancels the `2(r_b P_b + x_b Q_b)`
+# terms and leaves
+#
+# ```math
+# \sum_{b \in \text{cycle}} \sigma_b \,(r_b^2 + x_b^2)\, l_b = 0,
+# ```
+#
+# with `σ_b = ±1` the orientation of branch `b` relative to the traversal. AC physics does
+# NOT imply this: Kirchhoff's voltage law around a loop is a statement about complex voltage
+# drops (i.e. angles), not a balance of `|z|²·l` terms. On a consistently oriented cycle
+# (every `σ_b = +1`, e.g. the triangle `(1,2),(2,3),(3,1)`) the identity forces `l_b = 0`,
+# hence `P_b = Q_b = 0`, on every loop branch — the old model declared the triangle
+# INFEASIBLE under any nonzero load — and on a diamond it imposed an artificial loss balance
+# between the two parallel paths. `MeshedFlow` therefore builds the shared body with
+# `exactness_copy = false`: no `v̂`, no `cpydrop`, and `ctx.pf_vars = (; v, P, Q, l)`. Loop
+# consistency is certified only a posteriori, by the angle certificate of Section 2.
+#
+# The page's main fixture is a 4-bus **diamond** — root 1 branching to buses 2 and 3, both
+# merging at bus 4 (cycle `1→2→4→3→1`). This is a design choice, not a necessity: two
+# parallel paths with asymmetric loads carry a genuine circulating flow around the loop, a
+# minimal but meaningful stress test for loop consistency. The literal triangle is solved
+# live just below to show the corrected formulation handles it too.
 
 const T_MESH = 1
 const LAMBDA0_MESH = [4.0]
@@ -79,15 +92,16 @@ end
 
 ## Unity power-factor pin: both loads pin their OWN power
 ## factor to phi=1.0 (unity, zero reactive draw), overriding the aggregators' own phi=0.95,
-## restoring this fixture's original zero-reactive-draw intent -- see
-## `test/fixtures_mesh.jl`'s `mesh_aggregators()` docstring for the identical
-## pin and the discovered finding it documents: at phi=0.95, the `:uniform` profile's SOC
-## relaxation becomes genuinely inexact on this diamond (cone ratio ~2711, gap ~0.0147).
+## restoring this fixture's original zero-reactive-draw intent (isolating the angle
+## certificate from reactive effects) -- see `test/fixtures_mesh.jl`'s `mesh_aggregators()`
+## docstring for the identical pin. (An SOC inexactness once seen at phi=0.95 on `:uniform`
+## was an artifact of the exactness copy and is gone with it.)
 therm2 = Thermostatic(2, 0.0, 1.0, 20.0, 20.0, 20.0, P2_LOAD, P2_LOAD, 0.5, [20.0]; φ = 1.0)
 therm3 = Thermostatic(3, 0.0, 1.0, 20.0, 20.0, 20.0, P3_LOAD, P3_LOAD, 0.5, [20.0]; φ = 1.0)
 
-# The odd, consistently-oriented triangle really is infeasible on this delegation path — shown
-# live, once, so this claim is never a hand-typed assertion:
+# The consistently oriented triangle — infeasible under the old copy-carrying formulation —
+# now solves and is angle-certified, shown live so the claim is never a hand-typed
+# assertion:
 
 triangle_buses =
     [Bus(1, 0.95, 1.05, true), Bus(2, 0.90, 1.10, false), Bus(3, 0.90, 1.10, false)]
@@ -97,7 +111,7 @@ triangle_branches = [
     Branch(3, 1, 0.01, 0.02, SMAX_NO_LIMIT),
 ]
 triangle_feeder = MeshedFeeder(triangle_buses, triangle_branches, 1)
-triangle_infeasible = try
+ctx_tri, obj_tri, _ = try
     solve_welfare(
         triangle_feeder,
         MeshedFlow(),
@@ -105,26 +119,43 @@ triangle_infeasible = try
         T = T_MESH,
         λ₀ = LAMBDA0_MESH,
     )
-    false   # the reached-on-regression path: a solved triangle means the derivation above no longer holds
 catch e
-    e isa SolveFailedError && occursin("INFEASIBLE", sprint(showerror, e))
+    error(
+        "Rung 10 doc regression: the 3-bus triangle no longer solves under MeshedFlow " *
+        "(the loop identity may be back): $(sprint(showerror, e))",
+    )
 end
+r_tri = certify_angle_recoverable!(ctx_tri; report = true)
+l_tri = value.(ctx_tri.pf_vars.l[:, 1])
 
-triangle_infeasible
+(
+    status = termination_status(ctx_tri.model),
+    objective = obj_tri,
+    angle_status = r_tri.status,
+    worst_residual = r_tri.worst_residual,
+    l = l_tri,
+)
 
 #-
 
-## Self-checking page: the prose below states this value as fact, so the
-## docs build must FAIL, loudly, if the live claim ever regresses (a solvable triangle, a
-## changed failure message, or a non-ErrorException all land on `false` above).
-triangle_infeasible || error(
-    "Rung 10 doc regression: the odd triangle solved -- the degeneracy derivation no longer holds",
+## Self-checking page: the prose below states these values as fact, so the docs build must
+## FAIL, loudly, if the triangle stops solving, stops certifying, or loses its losses.
+(
+    termination_status(ctx_tri.model) == OPTIMAL &&
+    r_tri.status == :angle_certified &&
+    all(>(1e-4), l_tri) &&
+    !haskey(ctx_tri.pf_vars, :v̂)
+) || error(
+    "Rung 10 doc regression: the triangle is not solved + angle-certified with nonzero " *
+    "losses (status = $(termination_status(ctx_tri.model)), angle = $(r_tri.status), " *
+    "l = $l_tri)",
 );
 
-# `triangle_infeasible === true` above confirms, live, that the literal odd-triangle topology
-# genuinely fails to solve (`PRIMAL_INFEASIBLE`) on this delegation path, exactly as derived
-# above — and the guard just executed turns any future regression of that claim into a
-# docs-build failure. The committed diamond fixture below has no such degeneracy.
+# The triangle solves `OPTIMAL`, certifies `:angle_certified` (its `worst_residual` is many
+# orders of magnitude below the certificate's default bound of about `0.02`), and carries a
+# strictly positive loss `l_b` on EVERY branch — exactly what the old loop identity ruled
+# out. The meshed stash carries no `v̂` field. The guard just executed turns any regression
+# of these claims into a docs-build failure.
 
 # ## 1. Solving via MeshedFlow
 #
@@ -282,29 +313,29 @@ gap_w = abs(r_admm.welfare - obj_bess) / max(abs(obj_bess), 1.0)
 );
 
 # **Honest caveat.** On THIS page's diamond (uniform impedance, unity-power-factor loads) the
-# centralized reactive price is near-degenerate (about `5e-10` / `2e-3`), so the agreement
-# printed above certifies the quantities shown, not a well-conditioned reactive price. The
-# non-degenerate check (heterogeneous profile, `φ = 0.95`, centralized reactive prices
-# `≈0.25 / 0.14`) lives in `test/test_admm_meshed.jl` and agrees to `≈6e-5` for
+# centralized reactive price is near-degenerate (`q_central` above is essentially zero), so
+# the agreement printed above certifies the quantities shown, not a well-conditioned
+# reactive price. The non-degenerate check (heterogeneous profile, `φ = 0.95`, centralized
+# reactive prices `≈0.26 / 0.14`) lives in `test/test_admm_meshed.jl`, run for
 # `ρ₀ ∈ {1, 10, 100}`. See the [status & exception policy](@ref status-policy) for the
 # status vocabulary of `solve_admm`.
 
 # ## Finding
 #
-# **The structural gap is real and topology-specific, not a tuned knife-edge:** on this
-# diamond's parallel-two-path topology, R/X RATIO heterogeneity alone does NOT separate the
-# certificate's two branches (a genuinely different, topology-specific finding from
-# the triangle-based hypothesis) — Section 2's measured residuals above
-# (`r_u.worst_residual ≈ 0.0063` recoverable vs `r_h.worst_residual ≈ 0.0607` unrecoverable, a
-# `≈9.7x` separation, matching the earlier measurement exactly) come from scaling
-# `HETEROGENEOUS_RX`'s impedance MAGNITUDE 8x while holding its R/X RATIOS fixed — impedance
-# MAGNITUDE, not ratio spread, is the genuine lever (`test/fixtures_mesh.jl`'s own header
-# comment documents the full sweep). With the 4Q-BESS additionally present (Section 3), the
-# `:uniform` residual shifts slightly (to `≈0.0072`, the device's own reactive dispatch
-# perturbs the solved flows a little) but the certificate still certifies comfortably — the
-# gap is a genuine property of the network's impedance structure, not an artifact of one
-# specific device configuration. The `worst_residual`s above are measured FRESH on this page's
-# own live solve, never copied from an earlier run's notes.
+# **The structural gap is real, not a tuned knife-edge:** Section 2's live residuals
+# separate the two profiles by orders of magnitude (`r_u.worst_residual` is of order `1e-6`,
+# `r_h.worst_residual` of order `1e-1`; measured values are printed above), while both pass
+# the per-branch cone gate. The `:heterogeneous` profile scales `HETEROGENEOUS_RX`'s
+# impedance MAGNITUDE 8x while holding its R/X RATIOS fixed — impedance magnitude, not ratio
+# spread, is the main lever on this parallel-two-path topology (`test/fixtures_mesh.jl`'s
+# header comment documents the sweep). Under the earlier copy-carrying formulation the
+# `:uniform` residual was about `6.3e-3` and the separation only about one order of
+# magnitude; most of that residual was an artifact of the spurious loop identity, and with
+# the copy removed the certificate discriminates the two profiles on physical grounds. With
+# the 4Q-BESS additionally present (Section 3) the certificate still certifies — the gap is
+# a property of the network's impedance structure, not of one device configuration. Every
+# `worst_residual` on this page is measured FRESH on its own live solve, never copied from
+# an earlier run's notes.
 #
 # **The anti-feature is honored:** no IEEE-1547 Volt-VAR droop controller is built
 # anywhere on this page, or anywhere in this codebase. The reactive dispatch the SOCP itself
@@ -317,7 +348,7 @@ gap_w = abs(r_admm.welfare - obj_bess) / max(abs(obj_bess), 1.0)
 # right down to the solver's own numerical floor.
 #
 # **Scope note:** the earlier advisory (no meshed ADMM) is closed above. A meshed-IEEE-13-with-tie-switch quarantined variant
-# was NOT built — it remains deferred. The single small diamond
-# fixture with its two impedance profiles, demonstrated live on this page, is the SOLE
+# was NOT built — it remains deferred. The small diamond fixture with its two impedance
+# profiles (plus the triangle cross-check above), demonstrated live on this page, is the
 # committed meshed evidence, sufficient for the criterion "at least one
 # committed meshed fixture."

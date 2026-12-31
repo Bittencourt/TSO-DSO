@@ -80,18 +80,11 @@ end
 # note (enforced for the radial shadow voltage in test/test_restricted_branch_flow.jl),
 # applied to the new signed-orientation traversal.
 #
-# Why not flip branch 3 alone: a SINGLE flipped
-# branch is NOT solver-equivalent on this diamond. ConvexBranchFlow's exactness-copy
-# machinery forces the cycle identity sum(eps_b*(r_b^2+x_b^2)*l_b) = 0, where eps_b is the
-# branch's STORED orientation relative to the cycle traversal; one flip turns the diamond's
-# even 2-2 eps split into 3-1, producing a structural cone gap (~4e-2, empirically measured)
-# that solve_welfare's assert_socp_exact! refuses -- the same mechanism fixtures_mesh.jl's
-# header documents for the flipped triangle. The one physically-identical re-encoding that
-# PRESERVES the identity is the FULL root-inward reversal (every branch stored child->parent,
-# a global eps sign flip). That reversal also exercises the orientation handling maximally: ALL THREE tree
-# edges are traversed backwards (bsigned < 0), so the -(S_b - z*l_b) receiving-end
-# correction carries the whole phasor recovery; branch 3 stays the chord (anchored at bus 4
-# instead of bus 2).
+# Why the FULL root-inward reversal (every branch stored child->parent) rather than one
+# flipped branch: it exercises the orientation handling maximally. ALL THREE tree edges are
+# traversed backwards (bsigned < 0), so the -(S_b - z*l_b) receiving-end correction carries
+# the whole phasor recovery; branch 3 stays the chord (anchored at bus 4 instead of bus 2).
+# (Single-branch flips are covered by the orientation-invariance item in test_mesh_flow.jl.)
 @testitem "certify_angle_recoverable!: reversed-orientation re-encoding -- verdicts and phasors invariant" setup =
     [MeshFixtures] begin
     using TSODSO, Test
@@ -138,23 +131,26 @@ end
         @test r_r.status == r_c.status
         @test r_r.recoverable == r_c.recoverable
 
-        # Residuals: the reversal necessarily flips the chord's anchor endpoint (its own
-        # defining equation is evaluated from bus 4 instead of bus 2), a second-order
-        # anchor effect measured at ~6e-4 relative (:uniform) and ~2.0e-2 relative
-        # (:heterogeneous, 8x impedances) AFTER the orientation fix -- so exact equality is not
-        # achievable; the bounds below hold with margin post-fix and would NOT catch the
-        # bare-flip bug through the residual alone (the exactness-copy identity makes the
-        # per-edge |z|^2*l errors telescope to ~zero around the cycle). The sharp
-        # discriminator is the PHASOR-field assertion below.
+        # Residuals: the reversal flips the chord's anchor endpoint (its defining equation is
+        # evaluated from bus 4 instead of bus 2), so exact equality is not achievable. Without
+        # the (spurious) exactness copy on meshes, the :uniform residual sits at solver noise
+        # (measured 1.09e-6 vs 1.19e-6 reversed, |diff| 9.7e-8), so it is compared with an
+        # absolute floor of 5x that difference; :heterogeneous stays genuinely unrecoverable
+        # (0.1026 vs 0.1005, 2% apart) and keeps a relative band.
         rtol_resid = profile == :uniform ? 0.01 : 0.05
-        @test isapprox(r_r.worst_residual, r_c.worst_residual; rtol = rtol_resid)
+        @test isapprox(
+            r_r.worst_residual,
+            r_c.worst_residual;
+            rtol = rtol_resid,
+            atol = 5e-7,
+        )
 
         # The recovered phasor field itself must be storage-invariant (measured agreement
-        # ~2e-10 post-fix; the pre-fix bare flip is off by |z|^2*l per backward edge,
-        # ~2.5e-5 even on :uniform -- 4+ orders above this bound). Only available on the
+        # 4.9e-8 at the noise-level residual; a bare-flip orientation bug is off by |z|^2*l per
+        # backward edge, ~2.5e-5 on :uniform -- 50x above this bound). Only available on the
         # certified path (angles === nothing when unrecoverable).
         if r_c.recoverable
-            @test maximum(abs, r_r.angles .- r_c.angles) < 1.0e-8
+            @test maximum(abs, r_r.angles .- r_c.angles) < 5.0e-7
         end
     end
 

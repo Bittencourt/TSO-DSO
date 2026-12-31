@@ -238,13 +238,22 @@ function contribute!(::ConvexBranchFlow, ::ModelContext, ::MeshedFeeder; T::Int 
     )
 end
 
-# INTERNAL shared SOCP body (byte-for-byte the former public `contribute!` body); also used by
+# INTERNAL shared SOCP body (the former public `contribute!` body); also used by
 # `RestrictedBranchFlow` and `MeshedFlow`, which must NOT go through the radial-only public method.
+#
+# `exactness_copy = false` omits the LinDistFlow exactness copy entirely (no `v̂`, no `v̂`
+# bounds, no `cpydrop`) and stashes `(; v, P, Q, l)`. `MeshedFlow` needs this: on a loop both
+# `v` and `v̂` must close, and subtracting the two drop equations around a cycle forces
+# `Σ_b σ_b (r_b²+x_b²) l_b = 0` (σ_b = ±1, orientation around the cycle), which AC physics does
+# not imply (it forces `l = 0`, hence `P = Q = 0`, on any consistently oriented cycle). Without
+# the copy the model is the standard angle-relaxed SOC branch-flow relaxation of a meshed
+# network (Farivar & Low 2013).
 function _contribute_convex!(
     pf::ConvexBranchFlow,
     ctx::ModelContext,
     feeder::AbstractFeeder;
     T::Int = 1,
+    exactness_copy::Bool = true,
 )
     m = ctx.model
     B = feeder.branches
@@ -254,7 +263,9 @@ function _contribute_convex!(
     # Squared voltage v = |V|² (thesis 3.33 var), its exactness copy v̂ (3.43/3.45), branch
     # active/reactive flows P/Q, and the squared branch current l ≥ 0 (3.34 var).
     @variable(m, v[j = 1:N, t = 1:T])
-    @variable(m, v̂[j = 1:N, t = 1:T])
+    if exactness_copy
+        @variable(m, v̂[j = 1:N, t = 1:T])
+    end
     @variable(m, P[b = 1:nB, t = 1:T])
     @variable(m, Q[b = 1:nB, t = 1:T])
     @variable(m, l[b = 1:nB, t = 1:T] >= 0)
@@ -262,7 +273,7 @@ function _contribute_convex!(
     # Root (frontier) squared voltage AND its copy fixed to the reference 1.0² (thesis: v_0
     # fixed; the copy root is fixed too).
     fix.(v[feeder.root, :], 1.0; force = true)
-    fix.(v̂[feeder.root, :], 1.0; force = true)
+    exactness_copy && fix.(v̂[feeder.root, :], 1.0; force = true)
 
     # Squared voltage bounds on BOTH v and v̂ at every non-root bus (thesis 3.45;
     # SQUARE the pu magnitude bounds). Under the default copy v̂ − v = Σ_path |z|²·l ≥ 0, so
@@ -273,8 +284,10 @@ function _contribute_convex!(
         vb = feeder.buses[j]
         set_lower_bound(v[j, t], vb.vmin^2)    # V²_min
         set_upper_bound(v[j, t], vb.vmax^2)    # V²_max
-        set_lower_bound(v̂[j, t], vb.vmin^2)
-        set_upper_bound(v̂[j, t], vb.vmax^2)
+        if exactness_copy
+            set_lower_bound(v̂[j, t], vb.vmin^2)
+            set_upper_bound(v̂[j, t], vb.vmax^2)
+        end
     end
 
     # Rotated SOC relaxation (thesis 3.39): l·v ≥ P²+Q². JuMP's RotatedSecondOrderCone
@@ -324,20 +337,22 @@ function _contribute_convex!(
     # formula, `v̂ ≤ v`, an explicit opt-in RESTRICTION) — the two forms genuinely diverge
     # here, so this branch does NOT read `Prev`/`Qrev`. Written purely in the ORIGINAL P, Q,
     # l plus the single copy v̂ (no separate P̂/Q̂ variables).
-    @constraint(
-        m,
-        cpydrop[b = 1:nB, t = 1:T],
-        v̂[B[b].to, t] ==
-        v̂[B[b].from, t] -
-        2 * (
-            B[b].r * (pf.thesis_literal ? P[b, t] + B[b].r * l[b, t] : Prev[b, t]) +
-            B[b].x * (pf.thesis_literal ? Q[b, t] + B[b].x * l[b, t] : Qrev[b, t])
+    if exactness_copy
+        @constraint(
+            m,
+            cpydrop[b = 1:nB, t = 1:T],
+            v̂[B[b].to, t] ==
+            v̂[B[b].from, t] -
+            2 * (
+                B[b].r * (pf.thesis_literal ? P[b, t] + B[b].r * l[b, t] : Prev[b, t]) +
+                B[b].x * (pf.thesis_literal ? Q[b, t] + B[b].x * l[b, t] : Qrev[b, t])
+            )
         )
-    )
-    # Register the exactness-copy drop (3.43) — its dual feeds the
-    # exactness-copy contribution to the DLMP split. Omitting this registration
-    # leaves a residual in the four-way sum-to-nodal-price identity. PURELY ADDITIVE.
-    register_constraint!(ctx, :cpydrop, cpydrop)   # dual feeds the exactness-copy DLMP term (3.43)
+        # Register the exactness-copy drop (3.43) — its dual feeds the
+        # exactness-copy contribution to the DLMP split. Omitting this registration
+        # leaves a residual in the four-way sum-to-nodal-price identity. PURELY ADDITIVE.
+        register_constraint!(ctx, :cpydrop, cpydrop)   # dual feeds the exactness-copy DLMP term (3.43)
+    end
 
     # Forward apparent-power limit (thesis 3.36): P²+Q² ≤ S²max ⟺ ‖(P,Q)‖₂ ≤ smax, added
     # ONLY where a genuine limit exists. Branches with the
@@ -399,7 +414,7 @@ function _contribute_convex!(
     # Stash the SOC/exactness variables for the SOC exactness checker, which
     # keys off the presence of :l to run `max|l·v − (P²+Q²)| < τ` and refuse prices on
     # inexactness. DC/LinDistFlow stash no :l, so that gate leaves them untouched.
-    ctx.pf_vars = (; v, v̂, P, Q, l)
+    ctx.pf_vars = exactness_copy ? (; v, v̂, P, Q, l) : (; v, P, Q, l)
     return ctx
 end
 

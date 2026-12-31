@@ -36,9 +36,9 @@ loop-inconsistent point. This is the ONLY certificate in this
 codebase that checks LOOP consistency — `assert_socp_exact!` (models/exactness.jl) is
 necessary but NOT sufficient on a mesh: both a genuine AC point and a loop-inconsistent one
 pass its per-branch cone gate identically (empirically confirmed on
-`MeshFixtures.mesh_feeder`: cone gaps `~1.6e-8` (`:uniform`) and `~1.8e-11`
-(`:heterogeneous`, this certificate's magnitude-scaled literals — see "Tolerance provenance"
-below) — BOTH comfortably tight, yet only `:uniform` is angle-recoverable).
+`MeshFixtures.mesh_feeder`: cone gaps `~5.4e-9` (`:uniform`) and `~1.2e-9`
+(`:heterogeneous`, the magnitude-scaled literals — see "Tolerance provenance" below) — BOTH
+comfortably tight, yet only `:uniform` is angle-recoverable).
 
 # Report-by-default (the deliberate family divergence)
 
@@ -122,48 +122,39 @@ never stashed the marker (e.g. a plain `ConvexBranchFlow` context) honestly repo
 # Tolerance provenance (measured fresh, never copied from a sibling certificate)
 
 Measured on `MeshFixtures.mesh_feeder` (`test/fixtures_mesh.jl`, the committed 4-bus
-diamond), both impedance profiles, solved via `MeshedFlow()` + `solve_welfare`
-(2026-08-10): the `:uniform` profile's raw `worst_residual` is `≈6.27e-3`; the
-`:heterogeneous` profile's raw `worst_residual` is `≈6.07e-2` — a genuine, measured
-**≈9.7×** separation, NOT the multi-order-of-magnitude gap of an unrelated
-standalone toy-triangle spike observed (`1e-5`/`5.8e-3`, a DIFFERENT topology, DIFFERENT
-per-unit values, and — per an earlier finding — a simplified spike that omitted
-`ConvexBranchFlow`'s exactness-copy machinery; never reused here).
+diamond), both impedance profiles, solved via `MeshedFlow()` + `solve_welfare` (Julia 1.12,
+Clarabel): the `:uniform` profile's raw `worst_residual` is `≈1.09e-6` (cone gap
+`≈5.4e-9`; the reversed-orientation encoding of the same diamond gives `≈1.19e-6` and the
+same objective to `1e-11`); the `:heterogeneous` profile's raw `worst_residual` is
+`≈0.1026` (reversed encoding `≈0.1005`; cone gap `≈1.2e-9`) — a separation of roughly five
+orders of magnitude, on physical grounds.
 
-**A genuine, topology-specific finding (documented in full in `test/fixtures_mesh.jl`'s
-header comment and this plan's SUMMARY):** on THIS diamond's two-parallel-2-hop-path
-topology (as opposed to the triangle's simple series ring), direct empirical measurement
-(sweeping R/X ratio spread, load asymmetry, and impedance scale independently, all while
-keeping `assert_socp_exact!`'s cone tight) found the angle-recovery residual is dominated
-by `residual ≈ 0.05 · (impedance scale) · |chord-flow|`, essentially **independent of R/X
-RATIO heterogeneity** across the range that keeps the SOCP cone exact — ratio spread alone
-does not separate the two profiles on this topology. The committed `:heterogeneous`
-profile instead scales the ORIGINAL R/X-ratio literals' overall MAGNITUDE up 8× (preserving
-their exact ratios 4.0/~0.167/1.0/2.0) — the SOCP cone stays exact (even tighter,
-`~1.8e-11`) throughout that range, up to a genuine INFEASIBILITY cliff at 10×, giving the
-measured `≈9.7×` residual separation with a comfortable safety margin from that cliff.
+**Historical note.** An earlier `MeshedFlow` kept the radial LinDistFlow exactness copy
+(`v̂`, thesis 3.43/3.45). On a loop that copy forces the non-physical identity
+`Σ_b σ_b (r_b²+x_b²) l_b = 0` around every cycle (see [`MeshedFlow`](@ref)); with it, the
+`:uniform` residual was `≈6.27e-3` — largely an artifact of that spurious constraint, not
+of the network — and the separation from `:heterogeneous` was only about one order of
+magnitude. The copy is no longer built on meshed contexts.
 
-Defaults place the COMBINED decision bound `atol + rtol·scale` at the GEOMETRIC MEAN of
-the two measured floors (a DELIBERATE departure from `assert_4q_complementarity!`'s "~10×
-the recoverable floor" sizing discipline, which here would collide with the
-`:heterogeneous` floor since the measured separation is under 2 orders of magnitude — see
-above): `atol = 0.01` and `rtol = 0.01` (the fixture's phasor `scale ≈ 1.0` per-unit, so
-the combined bound `atol + rtol·scale ≈ 0.02` sits at the log-midpoint
-`√(0.00627·0.0607) ≈ 0.0195` of the two floors). The decision variable is the COMBINED
-bound, never each addend individually — an earlier revision that
-centered each `0.02` addend at the geometric mean separately, leaving the combined bound
-at `≈0.04` (2× the log-midpoint) with an asymmetric `≈6.4×`/`≈1.5×` margin split, one
-solver-noise drift away from a silent verdict flip on the thin side. At the corrected
-defaults the margins are BALANCED: the `:uniform` profile certifies `≈3.2×` below the
-bound (`0.00627 ≪ 0.02`) and the `:heterogeneous` profile's `worst_residual` (`≈0.0607`)
-sits `≈3.0×` ABOVE it — either measured floor may drift ~3× (solver version bump, MOI
-bridge change, Clarabel tolerance change) before a committed verdict flips.
-`recoverable = false` on `:heterogeneous` remains the honest structural gap,
-shipped as the deliverable, never chased away by further parameter tuning.
+**Why `:heterogeneous` uses magnitude-scaled impedances:** its literals are the R/X ratios
+4.0/~0.167/1.0/2.0 at 8× a smaller original magnitude. Sweeps on this diamond found the
+residual grows with impedance MAGNITUDE (and chord-flow size) far more than with R/X ratio
+spread, so the scale is the lever that makes the unrecoverable branch unambiguous while the
+per-branch cone stays tight (see `test/fixtures_mesh.jl`'s header comment).
 
-Reads `ctx.feeder`, `ctx.T`, `ctx.pf_vars` (the `(; v, v̂, P, Q, l)`
-stash `ConvexBranchFlow.contribute!` populates — `MeshedFlow` delegates to it verbatim,
-the fixture) — identical inputs to [`recover_voltage_angles`](@ref). Uses an explicit
+Defaults: `atol = 0.01` and `rtol = 0.01`. The fixture's phasor `scale ≈ 1.0` per-unit, so
+the combined decision bound `atol + rtol·scale ≈ 0.02` (the decision variable is the
+COMBINED bound, never each addend individually). With the measured floors above, the
+`:uniform` profile certifies roughly `2×10⁴` below the bound and the `:heterogeneous`
+profile sits `≈5×` above it, so either verdict survives ordinary solver drift (version
+bump, MOI bridge change, Clarabel tolerance change). `recoverable = false` on
+`:heterogeneous` is the honest structural gap, shipped as the finding, never chased away
+by further parameter tuning.
+
+Reads `ctx.feeder`, `ctx.T`, `ctx.pf_vars` — only the `v`, `P`, `Q` and `l` fields, so it
+works with both the radial `(; v, v̂, P, Q, l)` stash and the meshed `(; v, P, Q, l)` stash
+`MeshedFlow.contribute!` populates (no `v̂` on a mesh) — identical inputs to
+[`recover_voltage_angles`](@ref). Uses an explicit
 `CertificateError`/`@warn(...)` (never `@assert`, elided under `-O`), per project convention
 (`src/core/status.jl`).
 """
@@ -233,7 +224,7 @@ function certify_angle_recoverable!(
 
     # Chords: every branch never used as a tree edge. For the committed diamond (nB=4,
     # N-1=3) there is exactly one; the algorithm generalizes to nB-(N-1) chords for a
-    # future multi-loop fixture (MESH-STRETCH).
+    # future multi-loop fixture.
     chords = findall(!, tree_edges)
 
     # Per-chord closure residual (genuine cycle-consistency check): evaluate the
